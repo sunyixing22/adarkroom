@@ -111,29 +111,25 @@ async function http(p, method = 'GET') {
   await sleep(600);
   await shot('02-night');
 
-  await call(ws, ++id, 'Runtime.evaluate', { expression: 'Engine.setMono(true)' });
+  await call(ws, ++id, 'Runtime.evaluate', { expression: 'Engine.setLight(true)' });
   await sleep(600);
-  await shot('03-night-mono');
-
-  await call(ws, ++id, 'Runtime.evaluate', { expression: 'Engine.setMono(false); Engine.setLight(true)' });
-  await sleep(600);
-  await shot('04-light');
+  await shot('03-light');
 
   await call(ws, ++id, 'Runtime.evaluate', { expression: 'Engine.setLight(false); Engine.travelTo(Yard, true)' });
   await sleep(700);
-  await shot('05-yard');
+  await shot('04-yard');
 
   await call(ws, ++id, 'Runtime.evaluate', { expression: 'Engine.travelTo(Loadout, true)' });
   await sleep(600);
-  await shot('06-loadout');
+  await shot('05-loadout');
 
   await call(ws, ++id, 'Runtime.evaluate', { expression: 'Engine.travelTo(District, true)' });
   await sleep(700);
-  await shot('07-district');
+  await shot('06-district');
 
   await call(ws, ++id, 'Runtime.evaluate', { expression: 'Engine.setLight(true)' });
   await sleep(500);
-  await shot('07b-district-light');
+  await shot('07-district-light');
   await call(ws, ++id, 'Runtime.evaluate', { expression: 'Engine.setLight(false)' });
   await sleep(300);
 

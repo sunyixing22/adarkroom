@@ -45,7 +45,6 @@ var Engine = {
 		// 浅色（白底黑字）为默认外观，与原著一致
 		var lightPref = $SM.get('config.light');
 		Engine.setLight(lightPref === undefined ? true : !!lightPref);
-		Engine.setMono(!!$SM.get('config.mono'));
 
 		var slider = el('div');
 		slider.id = 'locationSlider';
@@ -249,10 +248,6 @@ var Engine = {
 		on(light, 'click', function () { Engine.setLight(!Engine.light); });
 		menu.appendChild(light);
 
-		var mono = el('span', 'menuBtn', '黑白。');
-		mono.id = 'monoBtn';
-		on(mono, 'click', function () { Engine.setMono(!Engine.mono); });
-		menu.appendChild(mono);
 
 		var hyper = el('span', 'menuBtn', '加速。');
 		on(hyper, 'click', function () {
@@ -292,8 +287,6 @@ var Engine = {
 		$SM.set('config.hyper', Engine.options.doubleTime, true);
 	},
 
-	/* 黑白皮肤：整站只切换一层类名，配色全部走 CSS 变量 */
-	mono: false,
 	light: false,
 
 	/* 日间/夜间：白底黑字 与 深色底 之间切换 */
@@ -309,18 +302,6 @@ var Engine = {
 		if (typeof District !== 'undefined' && District.panel && District.active) District.render();
 	},
 
-	setMono: function (on) {
-		Engine.mono = !!on;
-		document.body.classList.toggle('mono', Engine.mono);
-		var b = $('#monoBtn');
-		if (b) b.textContent = Engine.mono ? '彩色。' : '黑白。';
-		if (window.State && $SM.get('config') !== undefined) {
-			$SM.set('config.mono', Engine.mono, true);
-		}
-		// 地图与侧栏依赖颜色，重绘一次
-		if (typeof Stores !== 'undefined' && Stores.box) Stores.update();
-		if (typeof District !== 'undefined' && District.panel && District.active) District.render();
-	},
 
 	handleStateUpdates: function () { }
 };

@@ -138,15 +138,14 @@ var Evac = {
 		var scroll = 0;
 		// 三套主题下的画布配色
 		var light = document.body.classList.contains('light');
-		var carColor = Engine.mono ? (light ? '#333333' : '#e8e8e8') : '#c8463a';
+		var carColor = '#c8463a';
 		var carGlass = light ? '#ffffff' : '#0d0d0e';
 		var bgFill = light ? '#ffffff' : '#0d0d0e';
 		var roadDash = light ? 'rgba(0,0,0,0.10)' : 'rgba(200,200,195,0.10)';
 		var railLine = light ? 'rgba(0,0,0,0.13)' : 'rgba(200,200,195,0.14)';
 		var blockFill = light ? 'rgba(25,25,25,0.40)' : 'rgba(190,186,178,0.55)';
 		var blockEdge = light ? 'rgba(255,255,255,0.55)' : 'rgba(20,20,20,0.7)';
-		var headlight = light ? 'rgba(0,0,0,0.65)'
-			: (Engine.mono ? 'rgba(255,255,255,0.8)' : 'rgba(255,240,200,0.85)');
+		var headlight = light ? 'rgba(0,0,0,0.65)' : 'rgba(255,240,200,0.85)';
 
 		function down(e) {
 			if (e.key === 'ArrowLeft' || e.key === 'a') dir = -1;

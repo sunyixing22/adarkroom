@@ -618,41 +618,6 @@ body.light .cell.fog::after { opacity: .55; }
 .mapBox { border-color: var(--line); }
 
 /* ==========================================================
-   黑白模式：只覆盖变量与三处写死颜色
-   ========================================================== */
-body.mono {
-	--bg: #0a0a0a;
-	--panel: #101010;
-	--panel2: #161616;
-	--ink: #d2d2d2;
-	--ink-dim: #7c7c7c;
-	--ink-faint: #464646;
-	--amber: #ececec;
-	--amber-dim: #6b6b6b;
-	--line: #242424;
-	--danger: #a8a8a8;
-}
-
-body.mono .lampGlow {
-	background: radial-gradient(circle,
-		rgba(255,255,255,.78) 0%,
-		rgba(255,255,255,.22) 35%,
-		rgba(255,255,255,0) 72%);
-}
-
-body.mono .button > .cooldown { background: rgba(255,255,255,.12); }
-
-body.mono .notification {
-	background: rgba(16,16,16,.95);
-	border-left-color: #6b6b6b;
-}
-
-body.mono .eventPanel { box-shadow: 0 24px 70px rgba(0,0,0,.75); }
-
-body.mono .mapBox,
-body.mono .canvasWrap canvas { background: #080808; }
-
-/* ==========================================================
    日间模式：白底黑字
    强调色在浅底上改为近黑，全站唯一的颜色留给发电机那团暖光
    ========================================================== */
@@ -709,20 +674,6 @@ body.light .tooltip {
 
 body.light .fighter.enemy .chara { color: #a3342a; }
 body.light .canvasWrap canvas { background: #ffffff; }
-
-/* 白底 + 黑白：灰阶；光晕改成一团淡影，否则白底上看不见 */
-body.light.mono {
-	--amber: #1c1c1c;
-	--amber-dim: #9a9a9a;
-	--danger: #555555;
-}
-body.light.mono .lampGlow {
-	background: radial-gradient(circle,
-		rgba(0,0,0,.24) 0%,
-		rgba(0,0,0,.06) 38%,
-		rgba(0,0,0,0) 75%);
-}
-body.light.mono .fighter.enemy .chara { color: #444444; }
 
 /* 浅底时保证页面底部不被 html 的深色背景透出来 */
 body { min-height: 100vh; }
@@ -869,8 +820,3 @@ body.light .infTag { color: #a3342a; }
 /* 空侧栏时不显示占位行，减少首屏噪音 */
 #storesContainer .storeRow.dim { display: none; }
 
-/* 黑白模式必须吃掉感染条那处硬编码的红色 */
-body.mono .infTrack > i { background: #9a9a9a; }
-body.mono .infTag { color: #9a9a9a; }
-body.light.mono .infTrack > i { background: #555555; }
-body.light.mono .infTag { color: #555555; }

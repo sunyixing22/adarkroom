@@ -136,3 +136,9 @@ git push -f https://github.com/sunyixing22/adarkroom.git gh-pages
 ```
 
 本机没有 `gh` CLI 与 `git subtree`，所以用临时目录重建分支再强推；不要改成把 `outbreak/` 整体推到站点根，那会把 `_test/`（含截图与 devDependency 脚本）也暴露到线上。
+
+### D-25 删除「黑白」主题（连同按钮与实现）· 生效
+
+菜单只留 `日间/夜间`、`加速`、`存档`、`重来` 四项；`Engine.setMono`、`mono` 字段、`body.mono` / `body.light.mono` 的全部 CSS 覆盖、`evac.js` 里两处 `Engine.mono` 取色分支一并删除。
+
+**理由**：用户判定该按钮多余——实际使用中只有「夜间（深色）」与「日间（白底黑字）」两种状态，黑白再叠一层既少有人开，又要在感染条、车体颜色、灯晕三处单独写死灰阶，维护成本高于收益；按钮一旦移除，这套模式就再没有入口，留着即死代码（与 D-17 对 dropbox 的判断同一条标准）。**后果**：旧存档里的 `config.mono` 键不再被读取，残留无害、无需迁移；`_test/cases.js` 新增 3 条回归断言（`#monoBtn` 为 null、`body` 无 `mono` 类、`Engine.setMono` 未定义），截图从 8 张变 7 张（`03-light` 取代原 `03-night-mono`）。

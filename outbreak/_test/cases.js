@@ -249,9 +249,9 @@
     /* ---------- L 主题 ---------- */
     Engine.setLight(false);
     eq('夜间：去掉 light 类', document.body.classList.contains('light'), false);
-    Engine.setMono(true);
-    eq('黑白：加上 mono 类', document.body.classList.contains('mono'), true);
-    Engine.setMono(false);
+    eq('菜单不再有黑白按钮', document.querySelector('#monoBtn'), null);
+    ok('body 上没有 mono 类', document.body.className.indexOf('mono') === -1);
+    ok('没有残留 setMono 方法', typeof Engine.setMono === 'undefined');
     Engine.setLight(true);
     eq('日间：加回 light 类', document.body.classList.contains('light'), true);
     Engine.setLight(false);
@@ -288,7 +288,6 @@
 
   /* 收尾：还原现场 */
   District.FIGHT_CHANCE = saved.fightChance;
-  Engine.setMono(false);
   Engine.setLight(false);
   return JSON.stringify(rows);
 })()
