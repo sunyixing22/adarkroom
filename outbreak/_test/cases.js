@@ -1,0 +1,294 @@
+/*
+ * cases.js —— 在真实页面里按顺序跑的一组断言。
+ * 由 _test/smoke.js 通过 CDP 注入执行，返回值是 JSON 字符串。
+ * 全部同步/异步混合，最后统一返回结果数组。
+ */
+(async function () {
+  var rows = [];
+  function ok(name, cond, msg) { rows.push({ name: name, ok: !!cond, msg: msg || '' }); }
+  function eq(name, actual, expect) {
+    var pass = actual === expect;
+    rows.push({ name: name, ok: pass, msg: pass ? '' : '实际 ' + JSON.stringify(actual) + '，期望 ' + JSON.stringify(expect) });
+  }
+
+  var saved = {
+    state: JSON.stringify(State),
+    fightChance: District.FIGHT_CHANCE
+  };
+
+  function resetState() {
+    State = JSON.parse(saved.state);
+    $SM.init();
+  }
+
+  try {
+    /* ---------- A 内核 ---------- */
+    ok('全局对象齐全', typeof Engine === 'object' && typeof $SM === 'object' && typeof State === 'object' &&
+      typeof Events === 'object' && typeof Shelter === 'object' && typeof Yard === 'object' &&
+      typeof Loadout === 'object' && typeof District === 'object' && typeof Button === 'object');
+
+    $SM.set('probeA.b.c', 7, true);
+    eq('$SM 深层路径自动补全', $SM.get('probeA.b.c'), 7);
+    $SM.remove('probeA', true);
+
+    eq('$SM.add 累加', (function () {
+      $SM.set('probeN', 3, true);
+      $SM.add('probeN', 4, true);
+      var v = $SM.get('probeN');
+      $SM.remove('probeN', true);
+      return v;
+    })(), 7);
+
+    /* ---------- B 数值保护（回归：1e12 截断把时间戳削掉） ---------- */
+    $SM.set('stores.木板', 1e15, true);
+    eq('stores 上限截断', $SM.get('stores.木板', true), 999999999999);
+    var ts = 1796885445000;
+    $SM.set('playStats.start', ts, true);
+    eq('毫秒时间戳不被截断', $SM.get('playStats.start', true), ts);
+
+    /* ---------- C 发电机 ---------- */
+    resetState();
+    $SM.set('stores.柴油', 3, true);
+    $SM.set('game.shelter.power', 0, true);
+    Shelter.fuelUp();
+    eq('加柴油后供电 +25', $SM.get('game.shelter.power', true), 25);
+    eq('加柴油消耗 1 桶', $SM.get('stores.柴油', true), 2);
+
+    /* 断电空转计数 */
+    $SM.set('game.shelter.power', 0, true);
+    $SM.set('game.blackTicks', 0, true);
+    Shelter.blackoutTick();
+    eq('断电空转计数', $SM.get('game.blackTicks', true), 1);
+    $SM.set('game.population', 1, true);
+    $SM.set('game.blackTicks', 5, true);
+    Shelter.blackoutTick();
+    eq('连续断电会走人', $SM.get('game.population', true), 0);
+
+    /* ---------- D 建造与解锁 ---------- */
+    resetState();
+    $SM.add('stores.木板', 5000, true);
+    $SM.add('stores.铁皮', 500, true);
+    $SM.add('stores.零件', 200, true);
+    Shelter.craft('木板围挡', Shelter.Craftables['木板围挡']);
+    eq('建造后建筑数 +1', $SM.get('game.buildings["木板围挡"]', true), 1);
+    eq('建造扣材料', $SM.get('stores.木板', true), 5000 - 10);
+
+    Shelter.craft('睡铺', Shelter.Craftables['睡铺']);
+    ok('睡铺解锁后院', $SM.get('features.location.yard') === true && !!Yard.panel);
+
+    Shelter.craft('工作台', Shelter.Craftables['工作台']);
+    eq('工作台建成', $SM.get('game.buildings["工作台"]', true), 1);
+
+    /* ---------- E 分工（回归：闭包共享 key 会点错工种） ---------- */
+    $SM.set('game.population', 4, true);
+    $SM.set('game.workers["技工"]', 0, true);
+    $SM.set('game.workers["打水工"]', 0, true);
+    Yard.assign('技工', 1);
+    eq('派 1 个技工', $SM.get('game.workers["技工"]', true), 1);
+    eq('打水工没被误加', $SM.get('game.workers["打水工"]', true), 0);
+
+    Yard.updateIncome();
+    ok('技工有产线', !!$SM.get('income["技工"]'));
+    eq('拾荒者算作余下的人', Yard.getAssigned(), 1);
+
+    /* ---------- F 整备 ---------- */
+    resetState();
+    $SM.add('stores.热食', 20, true);
+    $SM.add('stores.药品', 3, true);
+    if (!Loadout.panel) { $SM.set('features.location.loadout', true, true); Loadout.init(); }
+    var capBase = Loadout.getCapacity();
+    $SM.set('stores.背包', 1, true);
+    eq('背包提升负重', Loadout.getCapacity() - capBase, 10);
+
+    Loadout.change('热食', 2);
+    eq('整备登记数量', $SM.get('outfit["热食"]', true), 2);
+    Loadout.change('热食', 100);
+    ok('不能超过库存', ($SM.get('outfit["热食"]', true) || 0) <= 20);
+
+    /* 负重上限 */
+    Loadout.change('药品', 1);
+    var usedBefore = Loadout.used();
+    $SM.set('stores.热食', 999, true);
+    Loadout.change('热食', Loadout.getCapacity());
+    ok('负重不超过上限', Loadout.used() <= Loadout.getCapacity(), 'used=' + Loadout.used() + ' cap=' + Loadout.getCapacity());
+    ok('负重确实变多了', Loadout.used() >= usedBefore);
+
+    /* ---------- G 地图 ---------- */
+    resetState();
+    $SM.add('stores.热食', 20, true);
+    $SM.add('stores.净水', 5, true);
+    if (!District.panel) { $SM.set('features.location.district', true, true); District.init(); }
+    var map = $SM.get('game.district.map');
+    eq('地图边长 31', map.length, 31);
+    eq('地图行宽 31', map[0].length, 31);
+    eq('起点是便利店', map[15][15], 'A');
+    var hasExit = false, marks = {};
+    for (var i = 0; i < 31; i++) for (var j = 0; j < 31; j++) {
+      marks[map[i][j]] = (marks[map[i][j]] || 0) + 1;
+      if (map[i][j] === 'X') hasExit = true;
+    }
+    ok('地图有出城口', hasExit);
+    ok('地标种类齐全', ['A', 'H', 'V', 'O', 'I', 'C', 'P', 'W'].every(function (k) { return marks[k] > 0; }), JSON.stringify(marks));
+
+    Path.outfit = { '热食': 2, '药品': 1 };
+    District.startTrip();
+    District.FIGHT_CHANCE = 0;       // 关掉随机遭遇，保证断言确定性
+    eq('出门后行程开始', District.active, true);
+    eq('起点坐标', District.pos().join(','), '15,15');
+
+    District.move(1, 0);
+    eq('移动改变坐标', District.pos().join(','), '16,15');
+    eq('步数 +1', District.steps, 1);
+    var mask = $SM.get('game.district.mask');
+    var lit = 0;
+    for (var a = 0; a < 31; a++) for (var b = 0; b < 31; b++) if (mask[a][b]) lit++;
+    ok('走过的地方点灯了', lit > 0 && lit < 31 * 31, 'lit=' + lit);
+
+    /* 回店：装备要还回仓库 */
+    $SM.set('stores.热食', 0, true);
+    District.returnHome();
+    ok('回店后装备归还', $SM.get('stores.热食', true) >= 2);
+    eq('行程结束', District.active, false);
+
+    /* ---------- H 战斗 ---------- */
+    resetState();
+    District.FIGHT_CHANCE = saved.fightChance;
+    Events.startEvent({
+      title: '测试遭遇', scenes: {
+        start: {
+          text: ['它挡在楼道口。'], combat: true,
+          enemy: { name: '行尸', health: 1, damage: 0, delay: 3, infect: 0 },
+          nextScene: 'end'
+        }
+      }
+    });
+    ok('战斗界面出现', !!Events.fight && !!document.getElementById('enemyBox'));
+    var atk = Array.prototype.slice.call(document.querySelectorAll('#buttons .button')).filter(function (b) {
+      return b.textContent.indexOf('空手') >= 0;
+    })[0];
+    ok('有空手攻击按钮', !!atk);
+    if (atk) {
+      atk.click();
+      ok('一击清空血量后进入结算', !!Events.winFight && document.body.innerText.indexOf('它不动了') >= 0);
+    }
+    var cont = Array.prototype.slice.call(document.querySelectorAll('#buttons .button')).filter(function (b) {
+      return b.textContent.indexOf('继续') >= 0;
+    })[0];
+    if (cont) cont.click();
+    eq('事件栈清空', Events.eventStack.length, 0);
+    eq('结束后恢复输入', Engine.keyLock, false);
+
+    /* ---------- I 伤口与感染 ---------- */
+    resetState();
+    $SM.set('character.bites', 0, true);
+    $SM.set('character.infection', 0, true);
+    $SM.set('stores.药品', 2, true);
+    $SM.bite('行尸');
+    eq('被咬一口：咬伤 +1', $SM.bites(), 1);
+    eq('被咬一口：感染 +12', $SM.infection(), 12);
+
+    Engine.activeModule = Shelter;
+    Events.eventStack = [];
+    $SM.tickWound();
+    ok('带伤时感染恶化', $SM.infection() > 12);
+
+    /* 在据点、无咬伤时才回落 */
+    $SM.set('character.bites', 0, true);
+    $SM.set('character.infection', 40, true);
+    $SM.tickWound();
+    ok('在店里养伤会回落', $SM.infection() < 40);
+
+    /* 清创 */
+    $SM.set('character.bites', 2, true);
+    $SM.set('character.infection', 60, true);
+    var medsBefore = $SM.get('stores.药品', true);
+    var treated = $SM.treat();
+    eq('清创成功', treated, true);
+    eq('清创拔掉一处伤', $SM.bites(), 1);
+    eq('清创压掉 28 点感染', $SM.infection(), 32);
+    eq('清创消耗药品', $SM.get('stores.药品', true), medsBefore - 1);
+
+    /* 没有药品时清创失败，冲洗只能压感染 */
+    $SM.set('stores.药品', 0, true);
+    eq('没药不能清创', $SM.treat(), false);
+    $SM.set('stores.净水', 1, true);
+    $SM.set('character.infection', 50, true);
+    Shelter.updateWound();          // 按钮禁用态跟着状态刷新，别用脏的旧态点
+    Shelter.rinseBtn.click();
+    ok('冲洗只压感染不拔伤', $SM.infection() < 50 && $SM.bites() === 1);
+
+    /* ---------- J 尸变结局 ---------- */
+    resetState();
+    $SM.set('character.bites', 1, true);
+    $SM.set('character.infection', 99.9, true);
+    Engine.activeModule = Shelter;
+    Events.eventStack = [];
+    $SM.tickWound();
+    ok('感染满值触发尸变', $SM.get('character.turned', true) === true);
+    var ending = document.querySelector('.ending');
+    ok('结局层出现', !!ending);
+    ok('结局有重开按钮', !!ending && ending.textContent.indexOf('重开一局') >= 0);
+    ok('结局显示存活时长', !!ending && ending.textContent.indexOf('撑了') >= 0);
+
+    /* ---------- K 存档 ---------- */
+    resetState();
+    Engine._over = false;
+    $SM.stopWound = false;
+    Events.eventStack = [];
+    Engine.keyLock = false;
+    var endDom = document.querySelector('.ending');
+    if (endDom && endDom.parentNode) endDom.parentNode.removeChild(endDom);
+
+    $SM.set('stores.木板', 123, true);
+    Engine.saveGame();
+    var raw = localStorage.getItem(Engine.SAVE_KEY);
+    var parsed = raw ? JSON.parse(raw) : {};
+    eq('存档写入 localStorage', parsed.stores && parsed.stores['木板'], 123);
+    ok('存档带版本号', parsed.version === Engine.VERSION);
+
+    /* ---------- L 主题 ---------- */
+    Engine.setLight(false);
+    eq('夜间：去掉 light 类', document.body.classList.contains('light'), false);
+    Engine.setMono(true);
+    eq('黑白：加上 mono 类', document.body.classList.contains('mono'), true);
+    Engine.setMono(false);
+    Engine.setLight(true);
+    eq('日间：加回 light 类', document.body.classList.contains('light'), true);
+    Engine.setLight(false);
+
+    /* ---------- M 事件系统 ---------- */
+    resetState();
+    $SM.set('stores.药品', 0, true);
+    Events.startEvent({
+      title: '测试场景', scenes: {
+        start: {
+          text: ['第一行。'],
+          buttons: {
+            costly: { text: '花药', cost: { '药品': 1 }, nextScene: 'end' },
+            leave: { text: '走', nextScene: 'end' }
+          }
+        }
+      }
+    });
+    ok('事件正文渲染', (document.getElementById('description') || {}).textContent === '第一行。');
+    var costBtn = Array.prototype.slice.call(document.querySelectorAll('#buttons .button')).filter(function (b) {
+      return b.textContent.indexOf('花药') >= 0;
+    })[0];
+    ok('成本不足的按钮被置灰', !!costBtn && costBtn.classList.contains('disabled'));
+
+    var leaveBtn = Array.prototype.slice.call(document.querySelectorAll('#buttons .button')).filter(function (b) {
+      return b.textContent.indexOf('走') >= 0;
+    })[0];
+    if (leaveBtn) leaveBtn.click();
+    eq('结束事件后栈为空', Events.eventStack.length, 0);
+
+  } catch (e) {
+    rows.push({ name: '用例执行中断', ok: false, msg: String(e && e.message || e) });
+  }
+
+  /* 收尾：还原现场 */
+  District.FIGHT_CHANCE = saved.fightChance;
+  Engine.setMono(false);
+  Engine.setLight(false);
+  return JSON.stringify(rows);
+})()

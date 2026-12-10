@@ -1,0 +1,435 @@
+/*
+ * 街区 —— 原作 World 的位置。
+ *
+ * 一张 31×31 的城区图。走过才记得住，没走过的地方是一片黑。
+ * 地标就是坐标：药店在东南，派出所在北边，走过去才算数。
+ */
+var District = {
+
+	name: '街区',
+
+	RADIUS: 15,
+	HOME_POS: [15, 15],
+
+	TILE: {
+		HOME: 'A',
+		STREET: '.',
+		RUBBLE: ',',
+		JAM: ';',
+		HOUSE: 'H',
+		PHARMACY: 'V',
+		STORE: 'O',
+		HARDWARE: 'I',
+		FUEL: 'C',
+		POLICE: 'P',
+		HORDE: 'S',
+		OVERPASS: 'W',
+		EXIT: 'X'
+	},
+
+	STICKINESS: 0.45,
+	LIGHT_RADIUS: 2,
+	BASE_HEALTH: 10,
+	MOVES_PER_FOOD: 2,
+	FIGHT_CHANCE: 0.22,
+	FIGHT_DELAY: 2,
+
+	Weapons: {
+		'空手': { verb: '打', type: 'unarmed', damage: 1, cooldown: 2 },
+		'木棍': { verb: '抡', type: 'melee', damage: 2, cooldown: 2 },
+		'棒球棍': { verb: '挥', type: 'melee', damage: 3, cooldown: 2 },
+		'撬棍': { verb: '砸', type: 'melee', damage: 4, cooldown: 2 },
+		'消防斧': { verb: '劈', type: 'melee', damage: 6, cooldown: 3 },
+		'手枪': { verb: '开枪', type: 'ranged', damage: 8, cooldown: 1, cost: { '子弹': 1 } },
+		'霰弹枪': { verb: '轰', type: 'ranged', damage: 12, cooldown: 2, cost: { '子弹': 2 } }
+	},
+
+	SETPIECE: {},
+
+	health: 10,
+	food: 0,
+	water: 0,
+	steps: 0,
+	sinceFight: 99,
+	active: false,
+
+	init: function () {
+		if (this.panel) return;
+		$SM.set('features.location.district', true, true);
+
+		if (!$SM.get('game.district.map')) {
+			$SM.setM('game.district', {
+				map: District.generateMap(),
+				mask: District.blankMask(),
+				curPos: [District.HOME_POS[0], District.HOME_POS[1]]
+			});
+		}
+
+		this.tab = Header.addLocation('街区', 'district', District);
+		var panel = el('div', 'location');
+		panel.id = 'districtPanel';
+		this.panel = panel;
+		Engine.slider.appendChild(panel);
+		Engine.updateSliderWidth();
+
+		var top = el('div', 'wildsTop');
+		this.statusLine = el('div', 'statusLine', '');
+		top.appendChild(this.statusLine);
+		var back = Button.Button({ text: '回店', cooldown: 1, click: function () { District.returnHome(); } });
+		back.classList.add('mini');
+		top.appendChild(back);
+		panel.appendChild(top);
+
+		this.mapBox = el('pre', 'mapBox');
+		panel.appendChild(this.mapBox);
+
+		var pad = el('div', 'dpad');
+		var mk = function (label, dx, dy, cls) {
+			var b = el('div', 'dbtn ' + (cls || ''), label);
+			on(b, 'click', function () { District.move(dx, dy); });
+			return b;
+		};
+		pad.appendChild(mk('', 0, 0, 'ghost'));
+		pad.appendChild(mk('↑', 0, -1));
+		pad.appendChild(mk('', 0, 0, 'ghost'));
+		pad.appendChild(mk('←', -1, 0));
+		pad.appendChild(mk('·', 0, 0, 'ghost'));
+		pad.appendChild(mk('→', 1, 0));
+		pad.appendChild(mk('', 0, 0, 'ghost'));
+		pad.appendChild(mk('↓', 0, 1));
+		pad.appendChild(mk('', 0, 0, 'ghost'));
+		panel.appendChild(pad);
+
+		var legend = el('div', 'legend');
+		legend.appendChild(el('span', '', 'A 便利店　H 居民楼　V 药店　O 超市　I 五金店'));
+		legend.appendChild(el('br'));
+		legend.appendChild(el('span', '', 'C 加油站　P 派出所　S 尸群　W 立交　X 出城口'));
+		panel.appendChild(legend);
+
+		var kbd = el('div', 'kbd');
+		kbd.innerHTML = '<b>W</b><b>A</b><b>S</b><b>D</b> 或方向键移动　·　<b>←</b><b>→</b> 切页';
+		panel.appendChild(kbd);
+
+		District.active = false;
+		District.render();
+	},
+
+	/* ---------- 地图生成 ---------- */
+
+	blankMask: function () {
+		var m = [];
+		for (var i = 0; i <= District.RADIUS * 2; i++) {
+			m[i] = [];
+			for (var j = 0; j <= District.RADIUS * 2; j++) m[i][j] = 0;
+		}
+		return m;
+	},
+
+	generateMap: function () {
+		var R = District.RADIUS;
+		var map = [];
+		for (var i = 0; i <= R * 2; i++) map[i] = [];
+
+		map[R][R] = District.TILE.HOME;
+
+		// 由中心向外一圈一圈铺街面
+		for (var r = 1; r <= R; r++) {
+			for (var t = 0; t < r * 8; t++) {
+				var x, y;
+				if (t < 2 * r) { x = R - r + t; y = R - r; }
+				else if (t < 4 * r) { x = R + r; y = R - 3 * r + t; }
+				else if (t < 6 * r) { x = R + 5 * r - t; y = R + r; }
+				else { x = R - r; y = R + 7 * r - t; }
+				map[x][y] = District.chooseTile(x, y, map);
+			}
+		}
+
+		// 地标：越远越难够到
+		var defs = [
+			['H', 9, 0, 15], ['V', 4, 3, 11], ['O', 4, 5, 14],
+			['I', 3, 3, 10], ['C', 2, 6, 14], ['P', 1, 8, 12],
+			['S', 6, 8, 15], ['W', 1, 13, 14], ['X', 1, 14, 15]
+		];
+		for (var d = 0; d < defs.length; d++) {
+			for (var k = 0; k < defs[d][1]; k++) District.place(defs[d][0], defs[d][2], defs[d][3], map);
+		}
+		return map;
+	},
+
+	chooseTile: function (x, y, map) {
+		var R = District.RADIUS;
+		var adj = [
+			y > 0 ? map[x][y - 1] : null,
+			y < R * 2 ? map[x][y + 1] : null,
+			x < R * 2 ? map[x + 1][y] : null,
+			x > 0 ? map[x - 1][y] : null
+		];
+		var chances = {};
+		var nonSticky = 1;
+		for (var i = 0; i < adj.length; i++) {
+			var t = adj[i];
+			if (t && District.isGround(t)) {
+				if (!chances[t]) chances[t] = 0;
+				chances[t] += District.STICKINESS;
+				nonSticky -= District.STICKINESS;
+			}
+		}
+		// 基础权重：街 55 / 废墟 30 / 车阵 15
+		if (nonSticky > 0) {
+			chances[District.TILE.STREET] = (chances[District.TILE.STREET] || 0) + nonSticky * 0.55;
+			chances[District.TILE.RUBBLE] = (chances[District.TILE.RUBBLE] || 0) + nonSticky * 0.30;
+			chances[District.TILE.JAM] = (chances[District.TILE.JAM] || 0) + nonSticky * 0.15;
+		}
+
+		var r = Math.random(), acc = 0, last = District.TILE.STREET;
+		for (var k in chances) {
+			acc += chances[k];
+			last = k;
+			if (r <= acc) return k;
+		}
+		return last;
+	},
+
+	place: function (tile, lo, hi, map) {
+		var R = District.RADIUS;
+		for (var guard = 0; guard < 200; guard++) {
+			var rr = Math.floor(Math.random() * (hi - lo)) + lo;
+			var xd = Math.floor(Math.random() * rr);
+			var yd = rr - xd;
+			if (Math.random() < 0.5) xd = -xd;
+			if (Math.random() < 0.5) yd = -yd;
+			var x = R + xd, y = R + yd;
+			if (x < 0 || x > R * 2 || y < 0 || y > R * 2) continue;
+			if (District.isGround(map[x][y])) { map[x][y] = tile; return [x, y]; }
+		}
+		return null;
+	},
+
+	isGround: function (t) {
+		return t === District.TILE.STREET || t === District.TILE.RUBBLE || t === District.TILE.JAM;
+	},
+
+	/* ---------- 行程 ---------- */
+
+	startTrip: function () {
+		District.active = true;
+		District.health = Events.maxHp ? Events.maxHp() : District.BASE_HEALTH;
+		District.food = (Path.outfit['热食'] || 0) * District.MOVES_PER_FOOD;
+		District.water = Loadout.getWater();
+		District.steps = 0;
+		District.sinceFight = 99;
+		$SM.set('game.district.curPos', [District.HOME_POS[0], District.HOME_POS[1]], true);
+		District.reveal(District.HOME_POS[0], District.HOME_POS[1]);
+		District.render();
+	},
+
+	pos: function () {
+		return $SM.get('game.district.curPos') || [District.HOME_POS[0], District.HOME_POS[1]];
+	},
+
+	reveal: function (cx, cy) {
+		var mask = $SM.get('game.district.mask');
+		var rad = District.LIGHT_RADIUS + ($SM.get('stores.手电筒', true) > 0 ? 1 : 0);
+		for (var i = 0; i <= District.RADIUS * 2; i++) {
+			for (var j = 0; j <= District.RADIUS * 2; j++) {
+				var dx = i - cx, dy = j - cy;
+				if (dx * dx + dy * dy <= rad * rad) mask[i][j] = 1;
+			}
+		}
+		$SM.set('game.district.mask', mask, true);
+	},
+
+	move: function (dx, dy) {
+		if (!District.active) {
+			Notifications.notify(District, '还没出门', true);
+			return;
+		}
+		var p = District.pos();
+		var x = p[0] + dx, y = p[1] + dy;
+		if (x < 0 || x > District.RADIUS * 2 || y < 0 || y > District.RADIUS * 2) return;
+
+		$SM.set('game.district.curPos', [x, y], true);
+		District.steps++;
+		District.consume();
+		District.reveal(x, y);
+		District.render();
+
+		if (District.health <= 0) { District.collapse(); return; }
+
+		// 顺路捡点东西
+		if (Math.random() < 0.07) {
+			var found = Math.random() < 0.5 ? '罐头' : '木板';
+			$SM.add('stores["' + found + '"]', 1, true);
+			Notifications.notify(District, '路边有一个没开封的' + found, true);
+		}
+
+		var tile = $SM.get('game.district.map')[x][y];
+		var key = District.SETPIECE[tile];
+		if (key) {
+			var used = $SM.get('game.district.used["' + key + '_' + x + '_' + y + '"]', true);
+			if (!used) {
+				$SM.set('game.district.used["' + key + '_' + x + '_' + y + '"]', 1, true);
+				Events.startEvent(Events.Setpieces[key]);
+				District.sinceFight = 0;
+				return;
+			}
+		}
+
+		if (District.sinceFight > District.FIGHT_DELAY && Math.random() < District.FIGHT_CHANCE) {
+			District.sinceFight = 0;
+			Events.triggerFight();
+		} else {
+			District.sinceFight++;
+		}
+	},
+
+	consume: function () {
+		District.water -= 1;
+		if (District.water < 0) {
+			District.water = 0;
+			District.health -= 1;
+			Notifications.notify(District, '渴', true);
+		}
+		if (District.steps % District.MOVES_PER_FOOD === 0) {
+			District.food -= 1;
+			if (District.food < 0) {
+				District.food = 0;
+				District.health -= 1;
+				Notifications.notify(District, '饿', true);
+			}
+		}
+		if (District.health > 0 && District.steps % 8 === 0) {
+			District.health += 1;	// 靠着墙喘一会儿
+		}
+	},
+
+	/* ---------- 渲染 ---------- */
+
+	render: function () {
+		if (!this.panel) return;
+		var map = $SM.get('game.district.map');
+		var mask = $SM.get('game.district.mask');
+		var p = District.pos();
+
+		if (this.statusLine) {
+			var max = Events.maxHp ? Events.maxHp() : 10;
+			this.statusLine.textContent =
+				'体力 ' + Math.max(0, Math.round(District.health)) + '/' + max +
+				'　干粮 ' + Math.max(0, District.food) +
+				'　水 ' + Math.max(0, District.water);
+		}
+
+		if (!map || !this.mapBox) return;
+		clear(this.mapBox);
+
+		for (var y = 0; y <= District.RADIUS * 2; y++) {
+			var line = el('div', 'mapRow');
+			for (var x = 0; x <= District.RADIUS * 2; x++) {
+				var c = el('span', 'cell');
+				if (x === p[0] && y === p[1]) {
+					c.textContent = '@';
+					c.className = 'cell here';
+				} else if (!mask[x][y]) {
+					c.textContent = ' ';
+					c.className = 'cell fog';
+				} else {
+					var t = map[x][y];
+					c.textContent = t;
+					c.className = 'cell tile' + (t !== '.' && t !== ',' && t !== ';' ? ' mark' : '');
+				}
+				line.appendChild(c);
+			}
+			this.mapBox.appendChild(line);
+		}
+
+		// 图比一屏大，滚到玩家身上，别让人每次自己找 @
+		this.centerOnPlayer(p);
+	},
+
+	centerOnPlayer: function (p) {
+		var box = this.mapBox;
+		if (!box || !box.clientHeight) return;
+		var CELL_W = 18, CELL_H = 17, PAD = 14;
+		var tx = p[0] * CELL_W + PAD - box.clientWidth / 2;
+		var ty = p[1] * CELL_H + PAD - box.clientHeight / 2;
+		box.scrollLeft = Math.max(0, tx);
+		box.scrollTop = Math.max(0, ty);
+	},
+
+	/* ---------- 收尾 ---------- */
+
+	returnHome: function () {
+		if (!District.active) return;
+		District.active = false;
+		District.recoverOutfit();
+		Engine.travelTo(Shelter);
+		Notifications.notify(null, '卷帘门在三下敲击后拉开。灯还亮着', true);
+	},
+
+	recoverOutfit: function () {
+		for (var k in Path.outfit) {
+			var n = Path.outfit[k];
+			if (n > 0) $SM.add('stores["' + k + '"]', n, true);
+			Path.outfit[k] = 0;
+			$SM.set('outfit["' + k + '"]', 0, true);
+		}
+		$SM.fireUpdate('stores', true);
+	},
+
+	collapse: function () {
+		District.active = false;
+		District.health = 0;
+		for (var k in Path.outfit) {
+			var n = Path.outfit[k];
+			if (n > 0) $SM.add('stores["' + k + '"]', Math.floor(n / 2), true);
+			Path.outfit[k] = 0;
+			$SM.set('outfit["' + k + '"]', 0, true);
+		}
+		$SM.fireUpdate('stores', true);
+		$SM.set('game.district.curPos', [District.HOME_POS[0], District.HOME_POS[1]], true);
+
+		Events.startEvent({
+			title: '醒来',
+			scenes: {
+				start: {
+					text: [
+						'醒过来的时候，天已经黑了。',
+						'你在一辆面包车的后座。车门关着。',
+						'包轻了一半。'
+					],
+					buttons: {
+						ok: {
+							text: '推门',
+							nextScene: 'end',
+							onChoose: function () {
+								District.active = false;
+								Engine.travelTo(Shelter);
+							}
+						}
+					}
+				}
+			}
+		});
+	},
+
+	keyDown: function (e) {
+		if (!District.active) return;
+		var k = e.key;
+		if (k === 'ArrowUp' || k === 'w') { District.move(0, -1); e.preventDefault(); }
+		else if (k === 'ArrowDown' || k === 's') { District.move(0, 1); e.preventDefault(); }
+		else if (k === 'ArrowLeft' || k === 'a') { District.move(-1, 0); e.preventDefault(); }
+		else if (k === 'ArrowRight' || k === 'd') { District.move(1, 0); e.preventDefault(); }
+	},
+
+	onArrival: function () { District.render(); }
+};
+
+District.SETPIECE[District.TILE.HOUSE] = 'house';
+District.SETPIECE[District.TILE.PHARMACY] = 'pharmacy';
+District.SETPIECE[District.TILE.STORE] = 'store';
+District.SETPIECE[District.TILE.HARDWARE] = 'hardware';
+District.SETPIECE[District.TILE.FUEL] = 'fuel';
+District.SETPIECE[District.TILE.POLICE] = 'police';
+District.SETPIECE[District.TILE.HORDE] = 'horde';
+District.SETPIECE[District.TILE.OVERPASS] = 'overpass';
+District.SETPIECE[District.TILE.EXIT] = 'exit';

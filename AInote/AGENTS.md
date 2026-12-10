@@ -50,6 +50,7 @@ lang/                 25 个语言包 + langs.js；zh_cn、zh_tw 已存在
 lib/                  jquery、translate.js(gettext 风格 _())、base64
 doc/                  上游资料（translation.txt、Events.xlsx、Zones.txt）—— 别动
 AInote/                本项目文档（本文件、ARCHITECTURE.md、DECISIONS.md）
+outbreak/             换皮改作《便利店》，自成一套，不改动原版任何文件（见第 8 节）
 ```
 
 内容量分布很不均匀：`script/events/setpieces.js` 3587 行、`executioner.js` 2343 行，**剧情和地牢几乎全在这两个文件里**，改故事不用碰引擎。
@@ -139,3 +140,33 @@ AInote/                本项目文档（本文件、ARCHITECTURE.md、DECISIONS
 - 提交信息：`type: 简短说明`，type 取 `feat / fix / docs / refactor / chore`
 - 同步上游：`git fetch upstream && git merge upstream/main`（`upstream` 的 push 地址已设为 `no_push`，防止误推）
 - 许可：**MPL-2.0**。分发时被修改的源文件必须继续以 MPL-2.0 提供源码 —— 新增文件也建议沿用同一许可头
+
+---
+
+## 8. outbreak/（便利店）
+
+同构但独立的第二套实现：`outbreak/` 里 13 个脚本 + 1 个 CSS，世界观换成丧尸末日。**它不引用 `script/` 下任何文件，也不要反过来引用**——两套 `$SM` 各自实现，混用会互相覆盖。
+
+与主线的差异必须知道：
+
+| 项 | 原版 | outbreak |
+|---|---|---|
+| 状态读写 | `$SM` 用 `eval` 拼路径 | 真实对象遍历（CSP 安全），`$SM._parts()` 解析 `stores["木板"]` |
+| DOM | jQuery | `util.js` 的 `$ / $$ / el / on / clear` |
+| 路由 | `Engine.travelTo` + jQuery 动画 | `Engine.travelTo` + `transform`，260ms × 屏数 |
+| 存档键 | `gameState` | `outbreak.gameState.v1` |
+| 模块命名 | Room/Outside/Path/World | Shelter/Yard/Loadout/District/Evac |
+| 文案 | gettext `_()`，26 个语言包 | 直接写中文字面量，无 i18n |
+| 音频 | 86 个 flac | 整层砍掉 |
+| 测试 | 无 | `_test/smoke.js`（CDP 断言）+ `_test/shot.js`（截图） |
+
+验证 outbreak 只跑两个命令，别的不用：
+
+```bash
+node outbreak/_test/smoke.js     # 61 条断言，改状态层/UI 后必跑
+node outbreak/_test/shot.js      # 截图到 outbreak/_test/shots/（已 gitignore）
+```
+
+它的定时器同样必须走 `Engine.setTimeout/setInterval`（菜单里的「加速」靠这个生效）。受伤/感染的数值全在 `outbreak/script/state.js` 的 `WOUND` 常量里，调平衡改那一处。
+
+`outbreak/_test/cases.js` 是唯一会随着改代码而失效的文件——改了 `$SM`、`Shelter.craft`、`District.move` 这类签名，记得同步改断言，否则冒烟先红。

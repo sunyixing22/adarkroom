@@ -99,3 +99,25 @@
 ### D-20 是否 fork 后向上游提 PR · 待定
 
 当前所有改动只进自己的 fork。若中文文案校订等成果要回流上游，需要按上游 `contributing.md` 拆分小 PR，并接受 MPL-2.0 与上游代码风格约束。
+
+---
+
+## D. outbreak 子项目
+
+### D-21 以「交接包」为准，替换自建版本 · 生效
+
+`outbreak/` 采用外部交接的完整实现（14 文件 / 3674 行）作为基线；此前自建的同名实现（13 文件 / 3381 行）已留存于 `D:\wrokspace\.workbuddy\ref\outbreak-mine`，未入库。
+
+**理由**：交接版内容量更大（`shelter` 555 行 vs 221、`district` 422 vs 251、`content` 609 vs 535），且已修复自建版尚未处理的三处缺陷（`var` 闭包共享 key、`$SM` 统一 1e12 截断削掉毫秒时间戳、黑白模式下感染条硬编码红）。**后果**：`outbreak/` 的 API 以交接版为准（`$SM` 路径式、`el/on` 全局函数、`Shelter/Yard/Loadout/District/Evac`），自建版的 `Util.*` / `State.*` / `Engine.go` 命名不再存在；`_test/cases.js` 已按新 API 重写。
+
+### D-22 街区地图：图内滚动 + 玩家居中，方向键不悬停 · 生效
+
+`District.render()` 末尾调用 `centerOnPlayer()`，`.mapBox` 限高 330px 自行滚动；曾试过让方向键 `position: sticky` 吸附底部，已放弃。
+
+**理由**：31 行 × 17px = 527px，加上状态行/方向键/图例共 846px，远超面板 600px。sticky 方案会让方向键压住最后 8 行地图（实测 overlap），视觉上像叠层。**后果**：地图一次只能看到约 19 行，改 `District.RADIUS` 或 `.cell` 尺寸时必须同步改 `.mapBox` 的 `max-height` 与 `centerOnPlayer()` 里的 `CELL_W/CELL_H`。
+
+### D-23 迷雾格子用淡点，不用空白 · 生效
+
+未探索格 `.cell.fog` 文字透明，但用 `::after` 画 3px 圆点（夜间 `--ink-faint` @ .38，白底 @ .55）。
+
+**理由**：全透明的迷雾让整块地图在未探索时读起来像一块空白面板，玩家看不出这是网格、也不知道自己走了多远。**后果**：调 `.cell` 尺寸时圆点尺寸/偏移要一起改；点色跟随 `--ink-faint`，黑白主题自动适配。
