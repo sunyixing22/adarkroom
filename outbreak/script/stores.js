@@ -3,8 +3,13 @@
  * 对应原著 $SM.handleStateUpdates 里维护 #storesContainer 的那部分逻辑。
  *
  * 分三组显示：材料 / 饮食 / 战斗。空组自动隐藏，避免一列数字没有结构。
+ * 例外是 ALWAYS 里的几项：归零也常驻，否则花光后整行消失，玩家看不到目标。
  */
 var Stores = {
+
+	// 柴油是整局的硬通货（发电机、修车都吃它），一旦归零就从侧栏消失，
+	// 玩家会以为这项不存在，也看不到「还差多少」。所以它常驻。
+	ALWAYS: ['柴油'],
 
 	GROUPS: [
 		{ title: '材料', items: ['木板', '铁皮', '零件', '柴油'] },
@@ -60,7 +65,7 @@ var Stores = {
 			var items = [];
 			for (var i = 0; i < group.items.length; i++) {
 				var v = $SM.get('stores["' + group.items[i] + '"]', true);
-				if (v > 0) items.push({ k: group.items[i], v: v });
+				if (v > 0 || Stores.ALWAYS.indexOf(group.items[i]) >= 0) items.push({ k: group.items[i], v: v });
 			}
 			if (!items.length) continue;
 

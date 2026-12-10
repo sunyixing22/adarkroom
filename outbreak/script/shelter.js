@@ -440,7 +440,8 @@ var Shelter = {
 	},
 
 	siphon: function () {
-		$SM.add('stores.柴油', 1);
+		// 一桶 45 秒太慢：整局柴油缺口在 25 桶上下，全压在抽油上等于手点二十分钟
+		$SM.add('stores.柴油', 2);
 		if (Math.random() < 0.25) {
 			Notifications.notify(Shelter, '抽油的时候，街对面的车门开了', true);
 		} else {

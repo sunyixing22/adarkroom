@@ -369,12 +369,24 @@
     resetState();
     $SM.set('stores.柴油', 0, true);
     Shelter.siphon();
-    eq('抽油 +1 柴油', $SM.get('stores.柴油', true), 1);
+    eq('抽油一次 +2 柴油', $SM.get('stores.柴油', true), 2);
     Shelter.siphonBtn.click();
-    eq('点按钮再 +1', $SM.get('stores.柴油', true), 2);
+    eq('点按钮再 +2', $SM.get('stores.柴油', true), 4);
     ok('抽油按钮进入冷却', Shelter.siphonBtn._onCooldown === true &&
       Shelter.siphonBtn.classList.contains('disabled'));
     Button.clearCooldown(Shelter.siphonBtn);
+
+    /* 柴油归零不能从侧栏消失：它同时是发电机燃料和修车成本，看不见就没有目标 */
+    $SM.set('stores.柴油', 0, true);
+    Stores.update();
+    var dieselRow = null;
+    var rowsNow = document.querySelectorAll('#storesContainer .storeRow');
+    for (var dr = 0; dr < rowsNow.length; dr++) {
+      var dk = rowsNow[dr].querySelector('.sk');
+      if (dk && dk.textContent === '柴油') dieselRow = rowsNow[dr];
+    }
+    ok('柴油归零仍在侧栏', !!dieselRow);
+    eq('柴油归零显示 0', dieselRow ? dieselRow.querySelector('.sv').textContent : null, '0');
 
     /* ---------- S 产线结算与长跑 ---------- */
     resetState();
