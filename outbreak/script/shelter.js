@@ -12,7 +12,6 @@ var Shelter = {
 	_FUEL_GAIN: 25,
 	_DECAY_TICK: 10000,
 	_DECAY: 4,
-	_WARM: 40,
 	_POP_DELAY: [0.7, 2.5],
 	_BUNK_ROOM: 4,
 
@@ -36,7 +35,7 @@ var Shelter = {
 		'睡铺': {
 			name: '睡铺', type: 'building', max: 20,
 			available: '老周说，仓库还能睡人。说，人多才守得住。',
-			build: '纸箱铺平，盖一层旧衣服。多了一个位置。',
+			build: '纸箱铺平，盖一层旧衣服。多了一个位置。灯亮着，外面的人才看得见这儿。',
 			maxed: '店里挤不下了。',
 			cost: function () { return { '木板': 100 + $SM.get('game.buildings["睡铺"]', true) * 50 }; }
 		},
@@ -575,11 +574,23 @@ var Shelter = {
 		Stores.update();
 	},
 
+	/*
+	 * 来信条件只有两条：有空位、屋里亮着灯。
+	 *
+	 * 曾经这里要求供电 ≥ 40，而一桶柴油只给 25、每 10 秒衰减 4 —— 门槛比单桶
+	 * 收益还高。玩家按最自然的「灯灭了才去加油」操作，永远进不了温区；即使
+	 * 一次灌两桶也只撑 25 秒，比最早来信的 42 秒还短。结果就是造了睡铺一个
+	 * 人也不来。现在改成「有电就有人看见光」（power > 0），单桶 25 能撑 62 秒，
+	 * 覆盖得住来信间隔；黑暗里没人敢应门，来的人也会走（blackoutTick）。
+	 */
 	increasePopulation: function () {
-		var p = $SM.get('game.shelter.power', true);
 		var cap = Shelter.getMaxPopulation();
 		var pop = $SM.get('game.population', true);
-		if (p < Shelter._WARM || pop >= cap) return;
+		if (pop >= cap) return;
+		if ($SM.get('game.shelter.power', true) <= 0) {
+			Notifications.notify(null, '外面有人敲门。屋里黑着，没人去开', true);
+			return;
+		}
 		$SM.set('game.population', pop + 1);
 		Notifications.notify(null, '有人在敲卷帘门。敲得很有节奏', true);
 		if (typeof Yard !== 'undefined' && $SM.get('features.location.yard')) Yard.update();

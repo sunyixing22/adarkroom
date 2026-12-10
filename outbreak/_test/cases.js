@@ -333,16 +333,18 @@
     eq('断电第三拍偷罐头', $SM.get('stores.罐头', true), 4);
     eq('偷东西的那拍不动人', $SM.get('game.population', true), 3);
 
-    /* ---------- P 人口来信条件 ---------- */
+    /* ---------- P 人口来信条件：有空位 + 灯亮着 ---------- */
     resetState();
     $SM.set('game.buildings["睡铺"]', 1, true);
     $SM.set('game.population', 0, true);
-    $SM.set('game.shelter.power', 39, true);
+    $SM.set('game.shelter.power', 0, true);
     Shelter.increasePopulation();
-    eq('供电 39 不来人', $SM.get('game.population', true), 0);
-    $SM.set('game.shelter.power', 40, true);
+    eq('断电不来人', $SM.get('game.population', true), 0);
+    $SM.set('game.shelter.power', 1, true);
     Shelter.increasePopulation();
-    eq('供电 40 且有空位来 1 人', $SM.get('game.population', true), 1);
+    eq('有电且有空位来 1 人', $SM.get('game.population', true), 1);
+    Shelter.increasePopulation();
+    eq('再敲一次又来 1 人', $SM.get('game.population', true), 2);
     $SM.set('game.population', 5, true);
     Shelter.increasePopulation();
     eq('满员不来人', $SM.get('game.population', true), 5);
