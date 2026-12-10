@@ -391,6 +391,17 @@
     ok('柴油归零仍在侧栏', !!dieselRow);
     eq('柴油归零显示 0', dieselRow ? dieselRow.querySelector('.sv').textContent : null, '0');
 
+    /* 拾荒者按 1.5 结算后木板会出现半块，显示要留一位小数 */
+    $SM.set('stores.木板', 12.5, true);
+    Stores.update();
+    var woodRow = null;
+    var rowsWood = document.querySelectorAll('#storesContainer .storeRow');
+    for (var wr2 = 0; wr2 < rowsWood.length; wr2++) {
+      var wk = rowsWood[wr2].querySelector('.sk');
+      if (wk && wk.textContent === '木板') woodRow = rowsWood[wr2];
+    }
+    eq('木板半块显示一位小数', woodRow ? woodRow.querySelector('.sv').textContent : null, '12.5');
+
     /* ---------- S 产线结算与长跑 ---------- */
     resetState();
     Engine.activeModule = Shelter;
