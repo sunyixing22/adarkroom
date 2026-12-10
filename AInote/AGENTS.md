@@ -163,10 +163,12 @@ outbreak/             换皮改作《便利店》，自成一套，不改动原�
 验证 outbreak 跑三个命令，别的不用：
 
 ```bash
-node outbreak/_test/smoke.js     # 120 条断言（1280×880），改状态层/UI 后必跑
+node outbreak/_test/smoke.js     # 129 条断言（1280×880），改状态层/UI 后必跑
 node outbreak/_test/mobile.js    # 19 条窄屏断言（390/360/844/1280 四种视口）
 node outbreak/_test/shot.js      # 截图到 outbreak/_test/shots/（已 gitignore）
 ```
+
+两个容易踩的坑：**人口来信只看空位**（电力退出了来信判定，只在停电计时里往外走人，详见 D-33）；**收入时钟只能有一条**（`collectIncome` 会自己续下一拍，在 `Engine.init` 和 `Shelter.init` 各调一次就会双倍结算，入口已加清旧 id 的保险，别在别处再起）。
 
 手机适配**不看 UA，只看视口宽度**：`@media (max-width: 980px)` 换一套排布（单列正文、资源栏移到正文上方、菜单落到底部、按钮成本常驻），面板宽度由 `Engine.panelWidth()` 量 `#outerSlider` 得到，`translateX` 与它必须同源，否则切页会错位半个屏。改 `.location`、`#storesContainer`、`#menu` 的位置或宽度后，`mobile.js` 必须仍然全绿。
 

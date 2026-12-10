@@ -130,8 +130,14 @@ var StateManager = {
 	/*
 	 * 逐秒结算所有"生产线"。每条产线自带 delay（秒），
 	 * 到点就按 stores 表增减，随后重置倒计时。
+	 *
+	 * 这个函数会自己续下一拍，所以全局只能有一条链：引擎启动时
+	 * engine.js 调一次、Shelter.init 里也调一次，就变成两条链并行，
+	 * 所有产线双倍结算（产出和消耗都 ×2）。入口先清掉上一拍的 id，
+	 * 谁再调都只有一条。
 	 */
 	collectIncome: function () {
+		if (Engine._incomeTimer) window.clearTimeout(Engine._incomeTimer);
 		var changed = false;
 		var income = $SM.get('income');
 		if (income && Engine.activeModule !== District) {

@@ -92,7 +92,7 @@
     eq('拾荒者算作余下的人', Yard.getAssigned(), 1);
     var gatherInc = $SM.get('income["拾荒者"]', true);
     eq('拾荒者节奏 10 秒', gatherInc.delay, 10);
-    eq('拾荒者每人 1.5 板', gatherInc.stores['木板'], 4.5);   // 4 人 − 1 个技工 = 3 个余数
+    eq('拾荒者每人 3 板', gatherInc.stores['木板'], 9);   // 4 人 − 1 个技工 = 3 个余数，3 × 3
 
     /* ---------- E2 人口（回归：减员不回收工位 = 无人车间） ---------- */
     eq('上限 = 睡铺×4+1', Shelter.getMaxPopulation(), 5);
@@ -108,6 +108,32 @@
       $SM.get('game.workers["技工"]', true) === 2);
     Shelter.losePopulation(99);
     eq('减员不会吃成负数', $SM.get('game.population', true), 0);
+
+    /* ---------- E3 抽油工：街上抽油，不依赖建筑 ---------- */
+    $SM.set('game.population', 2, true);
+    $SM.set('game.workers["抽油工"]', 0, true);
+    Yard.assign('抽油工', 1);
+    eq('派 1 个抽油工', $SM.get('game.workers["抽油工"]', true), 1);
+    Yard.updateIncome();
+    var oilInc = $SM.get('income["抽油工"]', true);
+    ok('抽油工有产线（没有建筑也能派）', !!oilInc);
+    eq('抽油工节奏 10 秒', oilInc.delay, 10);
+    eq('抽油工十秒 0.4 桶', oilInc.stores['柴油'], 0.4);
+    eq('抽油工占一个人', Yard.getAssigned(), 1);
+    $SM.set('game.population', 1, true);
+    Yard.assign('抽油工', 1);
+    eq('没人可分时不再加', $SM.get('game.workers["抽油工"]', true), 1);
+
+    $SM.set('game.population', 2, true);
+    $SM.set('game.workers["打水工"]', 1, true);
+    $SM.set('game.workers["抽油工"]', 1, true);
+    Shelter.losePopulation(1);
+    ok('减员先扣打水工，抽油工最后', $SM.get('game.workers["打水工"]', true) === 0 &&
+      $SM.get('game.workers["抽油工"]', true) === 1);
+
+    // 收尾：把人口与工位清回去，后续商店断言按「没人」算
+    $SM.set('game.population', 0, true);
+    $SM.set('game.workers["抽油工"]', 0, true);
 
     Stores.update();
     var popRow = null;
@@ -333,21 +359,29 @@
     eq('断电第三拍偷罐头', $SM.get('stores.罐头', true), 4);
     eq('偷东西的那拍不动人', $SM.get('game.population', true), 3);
 
-    /* ---------- P 人口来信条件：有空位 + 灯亮着 ---------- */
+    /* ---------- P 人口来信：只看空位（电力退出来信判定） ---------- */
     resetState();
     $SM.set('game.buildings["睡铺"]', 1, true);
     $SM.set('game.population', 0, true);
     $SM.set('game.shelter.power', 0, true);
     Shelter.increasePopulation();
-    eq('断电不来人', $SM.get('game.population', true), 0);
-    $SM.set('game.shelter.power', 1, true);
-    Shelter.increasePopulation();
-    eq('有电且有空位来 1 人', $SM.get('game.population', true), 1);
+    eq('没电也照样来人（空位规则）', $SM.get('game.population', true), 1);
     Shelter.increasePopulation();
     eq('再敲一次又来 1 人', $SM.get('game.population', true), 2);
     $SM.set('game.population', 5, true);
     Shelter.increasePopulation();
     eq('满员不来人', $SM.get('game.population', true), 5);
+
+    // 没造睡铺时上限是 1：开局会收一个人，之后就停（这正是「只来一个人」的由来）
+    $SM.set('game.buildings["睡铺"]', 0, true);
+    $SM.set('game.population', 0, true);
+    Shelter.increasePopulation();
+    eq('没睡铺先收 1 人', $SM.get('game.population', true), 1);
+    Shelter.increasePopulation();
+    eq('没睡铺只收这 1 人', $SM.get('game.population', true), 1);
+
+    // 来信间隔：每次 +1，所以不能沿用原著的「一次来一批」的间隔
+    ok('来信间隔 30–90 秒', Shelter._POP_DELAY[0] === 0.5 && Shelter._POP_DELAY[1] === 1.5);
 
     /* ---------- Q 建造造价与上限 ---------- */
     resetState();

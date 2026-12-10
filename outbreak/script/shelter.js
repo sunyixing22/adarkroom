@@ -12,7 +12,8 @@ var Shelter = {
 	_FUEL_GAIN: 25,
 	_DECAY_TICK: 10000,
 	_DECAY: 4,
-	_POP_DELAY: [0.7, 2.5],
+	/* 每次只来 1 人（原著是一次来一批），间隔就得比原著短，否则 5 人要约十分钟 */
+	_POP_DELAY: [0.5, 1.5],
 	_BUNK_ROOM: 4,
 	/* 店里就这么多货架，拆完就没了 */
 	_SHELF_COUNT: 6,
@@ -42,7 +43,7 @@ var Shelter = {
 		'睡铺': {
 			name: '睡铺', type: 'building', max: 20,
 			available: '老周说，仓库还能睡人。说，人多才守得住。',
-			build: '纸箱铺平，盖一层旧衣服。多了一个位置。灯亮着，外面的人才看得见这儿。',
+			build: '纸箱铺平，盖一层旧衣服。多了一个位置。',
 			maxed: '店里挤不下了。',
 			cost: function () { return { '木板': 100 + $SM.get('game.buildings["睡铺"]', true) * 50 }; }
 		},
@@ -155,7 +156,7 @@ var Shelter = {
 		this.buildPanel();
 		Engine.updateSliderWidth();
 
-		$SM.collectIncome();
+		// 收入时钟由 Engine.init 统一启动，这里别再起一条（会双倍结算）
 		Shelter.scheduleDecay();
 		Shelter.schedulePop();
 
@@ -592,8 +593,10 @@ var Shelter = {
 		if (typeof Yard !== 'undefined' && Yard.WORKERS) {
 			var gap = Yard.getAssigned() - next;
 			if (gap > 0) {
-				Object.keys(Yard.WORKERS).forEach(function (k) {
-					if (gap <= 0 || Yard.WORKERS[k].auto) return;
+				// 顺序由 Yard.CUT_ORDER 决定（与界面顺序无关），没列的按定义序补上
+				var order = (Yard.CUT_ORDER || []).concat(Object.keys(Yard.WORKERS));
+				order.forEach(function (k) {
+					if (gap <= 0 || !Yard.WORKERS[k] || Yard.WORKERS[k].auto) return;
 					var cur = $SM.get('game.workers["' + k + '"]', true);
 					if (cur <= 0) return;
 					var cut = Math.min(cur, gap);
@@ -607,22 +610,22 @@ var Shelter = {
 	},
 
 	/*
-	 * 来信条件只有两条：有空位、屋里亮着灯。
+	 * 来信条件只有一条：还有空位。和原著 Outside 一样。
 	 *
-	 * 曾经这里要求供电 ≥ 40，而一桶柴油只给 25、每 10 秒衰减 4 —— 门槛比单桶
-	 * 收益还高。玩家按最自然的「灯灭了才去加油」操作，永远进不了温区；即使
-	 * 一次灌两桶也只撑 25 秒，比最早来信的 42 秒还短。结果就是造了睡铺一个
-	 * 人也不来。现在改成「有电就有人看见光」（power > 0），单桶 25 能撑 62 秒，
-	 * 覆盖得住来信间隔；黑暗里没人敢应门，来的人也会走（blackoutTick）。
+	 * 这里先后试过两道电力门槛，都不成立：要求供电 ≥ 40 时，门槛比单桶柴油
+	 * 的收益（25）还高，玩家按「灯灭了才加油」永远进不了温区；改成 power > 0
+	 * 也不行 —— 单桶 25 点只撑 62 秒，而来信间隔是 42–150 秒，加一桶油经常
+	 * 等不到下一封敲门，灯一灭就彻底停。玩家的实际体验就是「造了睡铺只来了
+	 * 一个人，然后一直没人」（那一个人还是开局上限 1 收下的）。
+	 *
+	 * 所以电力不再参与来信判定，它的作用只剩两个：照亮信息、停电久了往外走人
+	 * （blackoutTick，每 60 秒 1 人）。有光会来人、没光会走人，这个闭环比
+	 * 「有光才来人」更符合直觉，也不会因为没加油把人口锁死。
 	 */
 	increasePopulation: function () {
 		var cap = Shelter.getMaxPopulation();
 		var pop = $SM.get('game.population', true);
 		if (pop >= cap) return;
-		if ($SM.get('game.shelter.power', true) <= 0) {
-			Notifications.notify(null, '外面有人敲门。屋里黑着，没人去开', true);
-			return;
-		}
 		$SM.set('game.population', pop + 1);
 		Notifications.notify(null, '有人在敲卷帘门。敲得很有节奏', true);
 		if (typeof Yard !== 'undefined' && $SM.get('features.location.yard')) Yard.update();
