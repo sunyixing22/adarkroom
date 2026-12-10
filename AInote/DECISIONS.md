@@ -150,3 +150,9 @@ git push -f https://github.com/sunyixing22/adarkroom.git gh-pages
 人口没有另起一套：仍是 `game.population`（存档键与原著同名），上限 `Shelter.getMaxPopulation()` = `睡铺数 × 4 + 1`（`_BUNK_ROOM = 4`，小屋换成睡铺，`max 20` 对应上限 81）；增长仍是随机 0.7–2.5 分钟一次（原著 `_POP_DELAY [0.5, 3]`），但多一道前置：供电 ≥ `_WARM = 40` 才来人，每次 +1（原著是一次来一批）。减员走唯一出口 `Shelter.losePopulation(n)`：改人数 + 按 `Yard.WORKERS` 定义序回收工位 + 刷新后院与商店。
 
 **理由**：收入结算（`state.js` 的 `collectIncome`）只看 `game.workers` 里的人数，不看人口；先前停电走人、事件死人只减 `game.population` 不动工位，于是出现「人没了、矿还在出」的无人车间。原著 `Outside.killVillagers` 里 `remaining < 0` 扣工位那段正是堵这个的。**后果**：所有减少人口的地方（`blackoutTick` 与 `events/content.js` 四处）都必须调 `Shelter.losePopulation`，禁止再直接 `$SM.add('game.population', -N)`；工位扣减顺序固定（不随机），玩家可预判。商店侧栏「人」改为 `当前 / 上限`，与原著村口 `pop 3/8` 对齐；`_test/cases.js` 增 9 条人口断言（上限、减员后工位数、不超人口、按序扣工位、不吃负数、商店带上限），总数 63 → 72。批量到达与多档文案（原著那套）暂不并入，避免打乱 25–35 分钟节奏。
+
+### D-27 云便签的线上测试报告并入仓库断言 · 生效
+
+便签第七节那份报告（96 条 / puppeteer-core / 三轮脚本）是在仓库外跑出来的，`_test/` 里没有对应脚本、`package.json` 也没有 puppeteer，本地无法复现。已把其中可复现的覆盖点并进 `_test/cases.js`：首屏与宽屏布局、断电偷取、人口来信三条件、围挡造价递增与封顶、推车增益、抽油与按钮冷却、产线逐拍结算与 120 拍长跑、地图边界、方向键、坏存档回落、概率分支、成本足够时真扣料。
+
+**理由**：报告的价值是覆盖点清单，不是那 96 个数字；散落在仓库外就等于不能回归。**后果**：断言 72 → 106，`smoke.js` 的窗口尺寸固定为 1280×880（否则 `min-width: 980` 会让「无横向溢出」永远假失败）；`District` 相关用例在 `resetState()` 之后必须按 `District.init` 的结构补回 `game.district.map`，否则 `move` 读 `map[x]` 直接抛错。报告中「工人位同步回收」那条只有 D-26 之后才成立，早于此的报告结论不可当真。
