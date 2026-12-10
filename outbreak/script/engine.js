@@ -7,8 +7,19 @@ var Engine = {
 	VERSION: 1.0,
 	SAVE_KEY: 'outbreak.gameState.v1',
 	SAVE_DISPLAY: 30000,
-	PANEL_W: 700,
+	PANEL_W: 700,          // 桌面上的面板宽度；窄屏以容器实际宽度为准
 	MAX_TRAVEL: 700,
+
+	/*
+	 * 当前面板宽度。桌面上是 700，手机上是视口宽度减去外边距。
+	 * 滑轨的 translateX 必须和这个值一致，否则切页会错位半个屏。
+	 */
+	panelWidth: function () {
+		var host = Engine.slider ? Engine.slider.parentNode : null;
+		var w = host ? host.clientWidth : 0;
+		// 桌面上 #outerSlider 本身就是 700 定宽，窄屏时它跟着视口走
+		return w > 0 ? w : Engine.PANEL_W;
+	},
 
 	// localStorage 在 file:// 或隐私模式下可能不可用，降级到内存存档
 	_store: (function () {
@@ -67,6 +78,9 @@ var Engine = {
 
 		$SM.collectIncome();
 		Engine.travelTo(Shelter, true);
+
+		on(window, 'resize', function () { Engine.onResize(); });
+		on(window, 'orientationchange', function () { Engine.onResize(); });
 	},
 
 	/* ---------- 存档 ---------- */
@@ -175,7 +189,7 @@ var Engine = {
 		if (module.tab) module.tab.classList.add('selected');
 
 		Engine.slider.style.transitionDuration = (instant ? 0 : 260 * diff) + 'ms';
-		Engine.slider.style.transform = 'translateX(' + (-idx * Engine.PANEL_W) + 'px)';
+		Engine.slider.style.transform = 'translateX(' + (-idx * Engine.panelWidth()) + 'px)';
 
 		Engine.activeModule = module;
 		if (module.onArrival) module.onArrival();
@@ -184,8 +198,26 @@ var Engine = {
 	},
 
 	updateSliderWidth: function () {
-		var n = $$('.location', Engine.slider).length;
-		Engine.slider.style.width = (n * Engine.PANEL_W) + 'px';
+		if (!Engine.slider) return;
+		var w = Engine.panelWidth();
+		var panels = $$('.location', Engine.slider);
+		for (var i = 0; i < panels.length; i++) {
+			panels[i].style.width = w + 'px';
+			panels[i].style.flex = '0 0 ' + w + 'px';
+		}
+		Engine.slider.style.width = (panels.length * w) + 'px';
+	},
+
+	/* 旋转屏幕或拖动窗口：重新量宽度，并把当前页贴回去 */
+	onResize: function () {
+		if (!Engine.slider) return;
+		Engine.updateSliderWidth();
+		var m = Engine.activeModule;
+		if (!m || !m.panel) return;
+		var idx = $$('.location', Engine.slider).indexOf(m.panel);
+		if (idx < 0) return;
+		Engine.slider.style.transitionDuration = '0ms';
+		Engine.slider.style.transform = 'translateX(' + (-idx * Engine.panelWidth()) + 'px)';
 	},
 
 	/* ---------- 时钟 ---------- */

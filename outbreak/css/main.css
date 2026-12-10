@@ -820,3 +820,159 @@ body.light .infTag { color: #a3342a; }
 /* 空侧栏时不显示占位行，减少首屏噪音 */
 #storesContainer .storeRow.dim { display: none; }
 
+/* ==========================================================
+   窄屏（手机 / 小平板）
+   同一份页面，不判断 UA：视口窄于 980 就换一套排布。
+   - 正文单列，滑轨宽度由 JS 量出来（Engine.panelWidth）
+   - 资源栏从右侧固定栏改成正文上方的一条
+   - 菜单从右上角挪到底部，拇指够得着，也不压住标签
+   - 触屏没有 hover，按钮成本直接摊在按钮下面
+   ========================================================== */
+@media (max-width: 980px) {
+	body { min-width: 0; overflow-x: hidden; }
+
+	#wrapper {
+		display: flex;
+		flex-direction: column;
+		padding: 14px 12px 80px;
+	}
+
+	#content, #main, #outerSlider { width: 100%; }
+
+	/* 面板改成自然高度，整页滚动；滑轨宽度由 JS 写成 px */
+	.location {
+		height: auto;
+		max-height: none;
+		overflow: visible;
+		padding-right: 0;
+	}
+
+	/* ---------- 资源栏：顶部一条 ---------- */
+	#storesContainer {
+		order: -1;
+		position: static;
+		width: auto;
+		margin: 0 0 12px;
+		padding-bottom: 10px;
+		border-bottom: 1px solid var(--line);
+		display: block;
+		font-size: 12px;
+	}
+	.storeStatus, .storeGroup {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 2px 14px;
+	}
+	.storeGroup { margin-top: 3px; }
+	.storeGroup:first-of-type { margin-top: 2px; }
+	.groupTitle {
+		flex: 0 0 auto;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		letter-spacing: .18em;
+	}
+	.storeRow { padding: 0; gap: 5px; }
+
+	/* ---------- 顶部标签 ---------- */
+	#header {
+		gap: 16px;
+		padding-bottom: 10px;
+		margin-bottom: 14px;
+	}
+	.headerButton { font-size: 13px; letter-spacing: .08em; }
+
+	/* ---------- 菜单：底部固定条 ---------- */
+	#menu {
+		top: auto;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		flex-direction: row;
+		justify-content: center;
+		align-items: center;
+		gap: 22px;
+		padding: 10px 12px;
+		background: var(--bg);
+		border-top: 1px solid var(--line);
+		font-size: 12px;
+		z-index: 35;
+	}
+	#saveNotify { right: 12px; bottom: 62px; }
+
+	/* ---------- 通知 ---------- */
+	#notifications {
+		left: 12px;
+		right: 12px;
+		width: auto;
+		bottom: 60px;
+	}
+	.notification { font-size: 12px; padding: 6px 10px; }
+
+	/* ---------- 按钮与成本 ---------- */
+	.button { padding: 9px 14px; }
+	.button.mini { padding: 6px 10px; }
+	.button.big { padding: 10px 22px; }
+	.lampActions { flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+
+	.tooltip {
+		position: static;
+		transform: none;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 2px 10px;
+		margin: 3px 0 0;
+		padding: 3px 0 0;
+		background: none;
+		border: none;
+		min-width: 0;
+		font-size: 11px;
+	}
+	.tiprow { gap: 4px; font-size: 11px; }
+
+	/* ---------- 灯屋 ---------- */
+	.lampStage { height: 132px; }
+	.bigNum { font-size: 34px; }
+
+	/* ---------- 地图：31 列塞进手机宽度 ---------- */
+	/* 31 列等分可用宽度：360 的安卓和 430 的大屏都不会横向溢出 */
+	.mapBox {
+		font-size: min(11px, calc((100vw - 36px) / 31));
+		line-height: 13px;
+		padding: 8px 6px;
+		max-height: none;   /* 整页在滚，图不用再自己滚一层 */
+	}
+	.mapRow { height: 13px; }
+	.cell {
+		width: min(11px, calc((100vw - 36px) / 31));
+		height: 13px;
+	}
+	.dpad { grid-template-columns: repeat(3, 54px); grid-auto-rows: 46px; }
+	.kbd { display: none; }
+
+	/* ---------- 事件层与结局 ---------- */
+	.eventPanel,
+	.eventPanel.wide {
+		left: 12px;
+		right: 12px;
+		width: auto;
+		padding: 20px 18px 18px;
+		transform: translate(0, -46%);
+	}
+	.eventPanel.open { transform: translate(0, -50%); }
+	.ending { padding: 22px; }
+	.endingTitle { font-size: 19px; }
+
+	/* ---------- 行与战斗 ---------- */
+	.row { gap: 8px; }
+	.rowKey { min-width: 60px; }
+	.outfitRow .rowKey { min-width: 76px; }
+	.sectionTitle { margin: 18px 0 6px; }
+	.arena { margin: 14px 0 4px; }
+	.fighter { min-width: 84px; }
+	.popNum { font-size: 22px; }
+}
+
+

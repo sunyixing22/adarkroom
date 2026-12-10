@@ -39,7 +39,11 @@ var Stores = {
 		if (!box) return;
 		clear(box);
 
-		this._row(box, '供电', $SM.get('game.shelter.power', true));
+		// 顶部状态单独成块：手机上资源栏会整体移到正文上方，
+		// 这一块和下面的分组要能各自排版（见 main.css 的窄屏规则）
+		var status = el('div', 'storeStatus');
+
+		this._row(status, '供电', $SM.get('game.shelter.power', true));
 
 		// 感染与咬伤：不用翻回店里就能看见自己还剩多少时间
 		var inf = Math.round($SM.infection ? $SM.infection() : 0);
@@ -48,16 +52,18 @@ var Stores = {
 			var wr = el('div', 'storeRow' + (inf >= 80 ? ' crit' : ''));
 			wr.appendChild(el('span', 'sk', '感染'));
 			wr.appendChild(el('span', 'sv', inf));
-			box.appendChild(wr);
-			if (bites > 0) this._row(box, '咬伤', bites);
+			status.appendChild(wr);
+			if (bites > 0) this._row(status, '咬伤', bites);
 		}
 
 		if ($SM.get('features.location.yard')) {
 			// 带上限，和原著村口的 pop 3/8 一样：随时知道还能收几个人
 			var pop = $SM.get('game.population', true);
 			var cap = typeof Shelter !== 'undefined' && Shelter.getMaxPopulation ? Shelter.getMaxPopulation() : pop;
-			this._row(box, '人', pop + ' / ' + cap);
+			this._row(status, '人', pop + ' / ' + cap);
 		}
+
+		box.appendChild(status);
 
 		var any = false;
 		for (var g = 0; g < Stores.GROUPS.length; g++) {

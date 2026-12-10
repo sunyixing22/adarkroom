@@ -158,14 +158,17 @@ outbreak/             换皮改作《便利店》，自成一套，不改动原�
 | 模块命名 | Room/Outside/Path/World | Shelter/Yard/Loadout/District/Evac |
 | 文案 | gettext `_()`，26 个语言包 | 直接写中文字面量，无 i18n |
 | 音频 | 86 个 flac | 整层砍掉 |
-| 测试 | 无 | `_test/smoke.js`（CDP 断言）+ `_test/shot.js`（截图） |
+| 测试 | 无 | `_test/smoke.js`（桌面断言）+ `_test/mobile.js`（窄屏断言）+ `_test/shot.js`（截图） |
 
-验证 outbreak 只跑两个命令，别的不用：
+验证 outbreak 跑三个命令，别的不用：
 
 ```bash
-node outbreak/_test/smoke.js     # 61 条断言，改状态层/UI 后必跑
+node outbreak/_test/smoke.js     # 120 条断言（1280×880），改状态层/UI 后必跑
+node outbreak/_test/mobile.js    # 19 条窄屏断言（390/360/844/1280 四种视口）
 node outbreak/_test/shot.js      # 截图到 outbreak/_test/shots/（已 gitignore）
 ```
+
+手机适配**不看 UA，只看视口宽度**：`@media (max-width: 980px)` 换一套排布（单列正文、资源栏移到正文上方、菜单落到底部、按钮成本常驻），面板宽度由 `Engine.panelWidth()` 量 `#outerSlider` 得到，`translateX` 与它必须同源，否则切页会错位半个屏。改 `.location`、`#storesContainer`、`#menu` 的位置或宽度后，`mobile.js` 必须仍然全绿。
 
 它的定时器同样必须走 `Engine.setTimeout/setInterval`（菜单里的「加速」靠这个生效）。受伤/感染的数值全在 `outbreak/script/state.js` 的 `WOUND` 常量里，调平衡改那一处。
 
