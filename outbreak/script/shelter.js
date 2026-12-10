@@ -14,6 +14,13 @@ var Shelter = {
 	_DECAY: 4,
 	_POP_DELAY: [0.7, 2.5],
 	_BUNK_ROOM: 4,
+	/* 店里就这么多货架，拆完就没了 */
+	_SHELF_COUNT: 6,
+	_SHELF_PLANKS: 5,
+	_SHELF_COOLDOWN: 4,
+	/* 货架拆光之后只能出门翻空屋：这趟有限，街区是无限的 */
+	_RUIN_PLANKS: 3,
+	_RUIN_COOLDOWN: 6,
 
 	rows: {},
 
@@ -29,7 +36,7 @@ var Shelter = {
 		'手推车': {
 			name: '手推车', type: 'building', max: 1,
 			available: '老周说，一趟一趟搬板子太慢。仓库里有辆推车。',
-			build: '推车轱辘有点瓢，但能推。拆货架快多了。',
+			build: '推车轱辘有点瓢，但能推。一趟能多带一块。',
 			cost: function () { return { '木板': 40 }; }
 		},
 		'睡铺': {
@@ -141,6 +148,7 @@ var Shelter = {
 		if (first) {
 			$SM.set('features.location.shelter', true, true);
 			$SM.set('stores.柴油', 3, true);
+			$SM.set('game.shelter.shelves', Shelter._SHELF_COUNT, true);
 		}
 
 		this.tab = Header.addLocation('便利店', 'shelter', Shelter);
@@ -367,7 +375,7 @@ var Shelter = {
 			if (p <= 0) t = '断电了。收银机黑着，冰柜在滴水。';
 			else if (p < 25) t = '应急灯只亮着门口一盏。电压不稳，灯丝发红。';
 			else if (p < 55) t = '店里的灯亮着。玻璃门上映着街对面，什么都没有。';
-			else if (p < 85) t = '整间店都亮着。货架一直照到底。';
+			else if (p < 85) t = '整间店都亮着。最里面那排也照得清。';
 			else t = '发电机声音很大。街上很远的地方都能听见。';
 			this.desc.textContent = t;
 		}
@@ -380,6 +388,14 @@ var Shelter = {
 
 		var hasHandyman = $SM.get('game.shelter.handyman', true) >= 1;
 		var hasBench = $SM.get('game.buildings["工作台"]', true) > 0;
+
+		// 取木板：货架按剩余数量显示，拆光后这个按钮就变成出门翻空屋
+		if (this.plankBtn) {
+			var shelves = Shelter.shelvesLeft();
+			var lbl = this.plankBtn.querySelector('.label');
+			if (lbl) lbl.textContent = shelves > 0 ? '拆货架 ' + shelves + '/6' : '翻废墟';
+			this.plankBtn._cooldown = shelves > 0 ? Shelter._SHELF_COOLDOWN : Shelter._RUIN_COOLDOWN;
+		}
 
 		for (var key in Shelter.rows) {
 			var row = Shelter.rows[key];
@@ -433,10 +449,26 @@ var Shelter = {
 	},
 
 	pryPlanks: function () {
-		// 基础资源是这一局的节拍器：一次 1 块时，工作台那 500 板要手点半个多小时
-		var n = 2 + ($SM.get('game.buildings["手推车"]', true) > 0 ? 1 : 0);
-		$SM.add('stores.木板', n);
+		// 店里货架有限，拆一个少一个；拆光了改成出门翻空屋。
+		var left = Shelter.shelvesLeft();
+		if (left > 0) {
+			$SM.set('game.shelter.shelves', left - 1, true);
+			$SM.add('stores.木板', Shelter._SHELF_PLANKS);
+			if (left === 1) Notifications.notify(Shelter, '最后一排货架也拆了。店里空了', true);
+		} else {
+			var n = Shelter._RUIN_PLANKS + ($SM.get('game.buildings["手推车"]', true) > 0 ? 1 : 0);
+			$SM.add('stores.木板', n);
+			if (Math.random() < 0.12) {
+				Notifications.notify(Shelter, '隔壁书店的门框松了，一撬就下来', true);
+			}
+		}
 		Shelter.update();
+	},
+
+	shelvesLeft: function () {
+		var left = $SM.get('game.shelter.shelves');
+		if (typeof left !== 'number') return Shelter._SHELF_COUNT;
+		return Math.max(0, left);
 	},
 
 	siphon: function () {

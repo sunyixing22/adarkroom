@@ -365,11 +365,25 @@
     /* ---------- R 推车与抽油 ---------- */
     resetState();
     $SM.set('stores.木板', 0, true);
+    $SM.set('game.shelter.shelves', 2, true);
     Shelter.pryPlanks();
-    eq('拆货架基础 2 块', $SM.get('stores.木板', true), 2);
+    eq('拆货架一次 5 块', $SM.get('stores.木板', true), 5);
+    eq('货架数减一', $SM.get('game.shelter.shelves', true), 1);
+    Shelter.update();
+    ok('按钮显示剩余货架', /拆货架 1\/6/.test(Shelter.plankBtn.querySelector('.label').textContent));
+    Shelter.pryPlanks();
+    eq('两个货架拆完共 10 块', $SM.get('stores.木板', true), 10);
+    eq('货架拆光为 0', $SM.get('game.shelter.shelves', true), 0);
+    Shelter.update();
+    eq('拆光后按钮改名翻废墟', Shelter.plankBtn.querySelector('.label').textContent, '翻废墟');
+    eq('翻废墟冷却 6 秒', Shelter.plankBtn._cooldown, 6);
+    Shelter.pryPlanks();
+    eq('翻废墟一次 3 块', $SM.get('stores.木板', true), 13);
     $SM.set('game.buildings["手推车"]', 1, true);
     Shelter.pryPlanks();
-    eq('有推车后一次 3 块', $SM.get('stores.木板', true), 5);
+    eq('有推车翻废墟 4 块', $SM.get('stores.木板', true), 17);
+    resetState();
+    eq('旧档没有货架字段默认 6 个', Shelter.shelvesLeft(), 6);
 
     resetState();
     $SM.set('stores.柴油', 0, true);
