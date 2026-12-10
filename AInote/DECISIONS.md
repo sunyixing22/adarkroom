@@ -142,3 +142,9 @@ git push -f https://github.com/sunyixing22/adarkroom.git gh-pages
 菜单只留 `日间/夜间`、`加速`、`存档`、`重来` 四项；`Engine.setMono`、`mono` 字段、`body.mono` / `body.light.mono` 的全部 CSS 覆盖、`evac.js` 里两处 `Engine.mono` 取色分支一并删除。
 
 **理由**：用户判定该按钮多余——实际使用中只有「夜间（深色）」与「日间（白底黑字）」两种状态，黑白再叠一层既少有人开，又要在感染条、车体颜色、灯晕三处单独写死灰阶，维护成本高于收益；按钮一旦移除，这套模式就再没有入口，留着即死代码（与 D-17 对 dropbox 的判断同一条标准）。**后果**：旧存档里的 `config.mono` 键不再被读取，残留无害、无需迁移；`_test/cases.js` 新增 3 条回归断言（`#monoBtn` 为 null、`body` 无 `mono` 类、`Engine.setMono` 未定义），截图从 8 张变 7 张（`03-light` 取代原 `03-night-mono`）。
+
+### D-26 人口沿用原著 `game.population`，减员必须回收工位 · 生效
+
+人口没有另起一套：仍是 `game.population`（存档键与原著同名），上限 `Shelter.getMaxPopulation()` = `睡铺数 × 4 + 1`（`_BUNK_ROOM = 4`，小屋换成睡铺，`max 20` 对应上限 81）；增长仍是随机 0.7–2.5 分钟一次（原著 `_POP_DELAY [0.5, 3]`），但多一道前置：供电 ≥ `_WARM = 40` 才来人，每次 +1（原著是一次来一批）。减员走唯一出口 `Shelter.losePopulation(n)`：改人数 + 按 `Yard.WORKERS` 定义序回收工位 + 刷新后院与商店。
+
+**理由**：收入结算（`state.js` 的 `collectIncome`）只看 `game.workers` 里的人数，不看人口；先前停电走人、事件死人只减 `game.population` 不动工位，于是出现「人没了、矿还在出」的无人车间。原著 `Outside.killVillagers` 里 `remaining < 0` 扣工位那段正是堵这个的。**后果**：所有减少人口的地方（`blackoutTick` 与 `events/content.js` 四处）都必须调 `Shelter.losePopulation`，禁止再直接 `$SM.add('game.population', -N)`；工位扣减顺序固定（不随机），玩家可预判。商店侧栏「人」改为 `当前 / 上限`，与原著村口 `pop 3/8` 对齐；`_test/cases.js` 增 9 条人口断言（上限、减员后工位数、不超人口、按序扣工位、不吃负数、商店带上限），总数 63 → 72。批量到达与多档文案（原著那套）暂不并入，避免打乱 25–35 分钟节奏。

@@ -106,8 +106,7 @@ var Yard = {
 		if (!this.panel) return;
 
 		var pop = $SM.get('game.population', true);
-		var bunks = $SM.get('game.buildings["睡铺"]', true);
-		var cap = bunks * Shelter._BUNK_ROOM + 1;
+		var cap = Shelter.getMaxPopulation();
 
 		if (this.popText) this.popText.textContent = num(pop);
 		if (this.capText) this.capText.textContent = '/ ' + cap;

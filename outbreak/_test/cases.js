@@ -91,6 +91,31 @@
     ok('技工有产线', !!$SM.get('income["技工"]'));
     eq('拾荒者算作余下的人', Yard.getAssigned(), 1);
 
+    /* ---------- E2 人口（回归：减员不回收工位 = 无人车间） ---------- */
+    eq('上限 = 睡铺×4+1', Shelter.getMaxPopulation(), 5);
+    $SM.set('game.population', 4, true);
+    $SM.set('game.workers["打水工"]', 1, true);
+    $SM.set('game.workers["技工"]', 2, true);
+    eq('减员前工位 3', Yard.getAssigned(), 3);
+    Shelter.losePopulation(2);
+    eq('减员后人数', $SM.get('game.population', true), 2);
+    eq('工位跟着掉到 2', Yard.getAssigned(), 2);
+    ok('工位不超过人口', Yard.getAssigned() <= $SM.get('game.population', true));
+    ok('按定义序先扣打水工', $SM.get('game.workers["打水工"]', true) === 0 &&
+      $SM.get('game.workers["技工"]', true) === 2);
+    Shelter.losePopulation(99);
+    eq('减员不会吃成负数', $SM.get('game.population', true), 0);
+
+    Stores.update();
+    var popRow = null;
+    var allRows = document.querySelectorAll('#storesContainer .storeRow');
+    for (var r = 0; r < allRows.length; r++) {
+      var skEl = allRows[r].querySelector('.sk');
+      if (skEl && skEl.textContent === '人') popRow = allRows[r];
+    }
+    ok('商店里有人口行', !!popRow);
+    eq('商店人口带上限', popRow ? popRow.querySelector('.sv').textContent : null, '0 / 5');
+
     /* ---------- F 整备 ---------- */
     resetState();
     $SM.add('stores.热食', 20, true);

@@ -180,8 +180,7 @@ Events.Shelter = [
 						nextScene: 'wait',
 						onChoose: function () {
 							if (Math.random() < 0.5) {
-								$SM.add('game.population', -1);
-								if ($SM.get('features.location.yard')) Yard.update();
+								Shelter.losePopulation(1);
 							}
 						}
 					}
@@ -216,8 +215,7 @@ Events.Yard = [
 							var guards = $SM.get('game.workers["守卫"]', true);
 							var loss = Math.max(0, 3 - Math.floor(bar / 3) - guards);
 							if (loss > 0) {
-								$SM.add('game.population', -loss);
-								if ($SM.get('features.location.yard')) Yard.update();
+								Shelter.losePopulation(loss);
 							}
 						}
 					},
@@ -261,8 +259,7 @@ Events.Yard = [
 						nextScene: 'end',
 						onChoose: function () {
 							$SM.add('stores.罐头', -10);
-							$SM.add('game.population', -1);
-							if ($SM.get('features.location.yard')) Yard.update();
+							Shelter.losePopulation(1);
 						}
 					}
 				}
@@ -292,8 +289,7 @@ Events.Yard = [
 						text: '算了',
 						nextScene: 'end',
 						onChoose: function () {
-							$SM.add('game.population', -1);
-							if ($SM.get('features.location.yard')) Yard.update();
+							Shelter.losePopulation(1);
 						}
 					}
 				}

@@ -514,11 +514,9 @@ var Shelter = {
 		var n = $SM.get('game.blackTicks', true) + 1;
 		$SM.set('game.blackTicks', n, true);
 		if (n % 6 === 0) {
-			var pop = $SM.get('game.population', true);
-			if (pop > 0) {
-				$SM.set('game.population', pop - 1, true);
+			if ($SM.get('game.population', true) > 0) {
+				Shelter.losePopulation(1);
 				Notifications.notify(null, '有人趁黑走了', true);
-				if (typeof Yard !== 'undefined' && $SM.get('features.location.yard')) Yard.update();
 			}
 		}
 		if (n % 6 === 3 && Math.random() < 0.5) {
@@ -539,10 +537,45 @@ var Shelter = {
 		}, next * 60 * 1000);
 	},
 
+	getMaxPopulation: function () {
+		return $SM.get('game.buildings["睡铺"]', true) * Shelter._BUNK_ROOM + 1;
+	},
+
+	/*
+	 * 减员唯一出口：改人数 + 回收工位 + 刷新两个面板。
+	 *
+	 * 收入是按 game.workers 里的人数结算的，不看人口；人数掉了工位不跟着掉，
+	 * 就会出现「人没了、矿还在出」的无人车间。原著 Outside.killVillagers 里
+	 * 扣工位的那段就是干这个的，这里是同一个意思。
+	 * 扣工位的顺序按 Yard.WORKERS 的定义序（和界面上从上往下一致），不随机，
+	 * 这样玩家能预判下一次减员会从哪个工种开始掉。
+	 */
+	losePopulation: function (n) {
+		var pop = $SM.get('game.population', true);
+		var next = Math.max(0, pop - n);
+		if (next === pop) return;
+		$SM.set('game.population', next, true);
+
+		if (typeof Yard !== 'undefined' && Yard.WORKERS) {
+			var gap = Yard.getAssigned() - next;
+			if (gap > 0) {
+				Object.keys(Yard.WORKERS).forEach(function (k) {
+					if (gap <= 0 || Yard.WORKERS[k].auto) return;
+					var cur = $SM.get('game.workers["' + k + '"]', true);
+					if (cur <= 0) return;
+					var cut = Math.min(cur, gap);
+					$SM.set('game.workers["' + k + '"]', cur - cut, true);
+					gap = gap - cut;
+				});
+			}
+			Yard.update();
+		}
+		Stores.update();
+	},
+
 	increasePopulation: function () {
 		var p = $SM.get('game.shelter.power', true);
-		var bunks = $SM.get('game.buildings["睡铺"]', true);
-		var cap = bunks * Shelter._BUNK_ROOM + 1;
+		var cap = Shelter.getMaxPopulation();
 		var pop = $SM.get('game.population', true);
 		if (p < Shelter._WARM || pop >= cap) return;
 		$SM.set('game.population', pop + 1);

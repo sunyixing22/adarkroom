@@ -48,7 +48,10 @@ var Stores = {
 		}
 
 		if ($SM.get('features.location.yard')) {
-			this._row(box, '人', $SM.get('game.population', true));
+			// 带上限，和原著村口的 pop 3/8 一样：随时知道还能收几个人
+			var pop = $SM.get('game.population', true);
+			var cap = typeof Shelter !== 'undefined' && Shelter.getMaxPopulation ? Shelter.getMaxPopulation() : pop;
+			this._row(box, '人', pop + ' / ' + cap);
 		}
 
 		var any = false;
