@@ -90,6 +90,9 @@
     Yard.updateIncome();
     ok('技工有产线', !!$SM.get('income["技工"]'));
     eq('拾荒者算作余下的人', Yard.getAssigned(), 1);
+    var gatherInc = $SM.get('income["拾荒者"]', true);
+    eq('拾荒者节奏 10 秒', gatherInc.delay, 10);
+    eq('拾荒者每人 1.5 板', gatherInc.stores['木板'], 4.5);   // 4 人 − 1 个技工 = 3 个余数
 
     /* ---------- E2 人口（回归：减员不回收工位 = 无人车间） ---------- */
     eq('上限 = 睡铺×4+1', Shelter.getMaxPopulation(), 5);
@@ -361,10 +364,10 @@
     resetState();
     $SM.set('stores.木板', 0, true);
     Shelter.pryPlanks();
-    eq('拆货架基础 1 块', $SM.get('stores.木板', true), 1);
+    eq('拆货架基础 2 块', $SM.get('stores.木板', true), 2);
     $SM.set('game.buildings["手推车"]', 1, true);
     Shelter.pryPlanks();
-    eq('有推车后一次 2 块', $SM.get('stores.木板', true), 3);
+    eq('有推车后一次 3 块', $SM.get('stores.木板', true), 5);
 
     resetState();
     $SM.set('stores.柴油', 0, true);

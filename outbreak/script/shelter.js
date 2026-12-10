@@ -434,7 +434,8 @@ var Shelter = {
 	},
 
 	pryPlanks: function () {
-		var n = 1 + ($SM.get('game.buildings["手推车"]', true) > 0 ? 1 : 0);
+		// 基础资源是这一局的节拍器：一次 1 块时，工作台那 500 板要手点半个多小时
+		var n = 2 + ($SM.get('game.buildings["手推车"]', true) > 0 ? 1 : 0);
 		$SM.add('stores.木板', n);
 		Shelter.update();
 	},

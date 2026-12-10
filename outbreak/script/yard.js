@@ -11,7 +11,7 @@ var Yard = {
 
 	WORKERS: {
 		'拾荒者': {
-			delay: 10, stores: { '木板': 1 }, auto: true,
+			delay: 10, stores: { '木板': 1.5 }, auto: true,
 			hint: '拆周边空屋，余下的人都在干这个'
 		},
 		'打水工': {
