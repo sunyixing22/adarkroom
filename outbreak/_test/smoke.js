@@ -25,6 +25,7 @@ if (!chrome) { console.error('找不到 Chrome / Edge，无法跑冒烟测试');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-first-run',
   '--no-default-browser-check', '--allow-file-access-from-files',
+  '--window-size=1280,880',
   `--remote-debugging-port=${PORT}`,
   `--user-data-dir=${path.join(process.env.TEMP || '/tmp', 'outbreak_smoke_' + process.pid)}`,
   'about:blank'], { stdio: 'ignore' });

@@ -130,10 +130,12 @@
 
 ```bash
 rm -rf /tmp/ghp && mkdir -p /tmp/ghp && cd /tmp/ghp && git init -q -b gh-pages
-cp /e/adarkroom/outbreak/index.html . && cp -r /e/adarkroom/outbreak/css /e/adarkroom/outbreak/script . && touch .nojekyll
+cp /e/adarkroom/outbreak/index.html /e/adarkroom/outbreak/favicon.ico . && cp -r /e/adarkroom/outbreak/css /e/adarkroom/outbreak/script . && touch .nojekyll
 git add -A && git commit -m "chore: publish outbreak to GitHub Pages"
 git push -f https://github.com/sunyixing22/adarkroom.git gh-pages
 ```
+
+`favicon.ico` 必须一起带：浏览器会无条件请求站点根 `/favicon.ico`，漏了就是一条 404 噪声（2026-12-10 线上测试报告里唯一一条控制台报错）。`outbreak/index.html` 里也补了 `<link rel="icon">`，本地 `file://` 打开同样有图标。
 
 本机没有 `gh` CLI 与 `git subtree`，所以用临时目录重建分支再强推；不要改成把 `outbreak/` 整体推到站点根，那会把 `_test/`（含截图与 devDependency 脚本）也暴露到线上。
 

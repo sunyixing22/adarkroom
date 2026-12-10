@@ -153,7 +153,8 @@
       if (map[i][j] === 'X') hasExit = true;
     }
     ok('地图有出城口', hasExit);
-    ok('地标种类齐全', ['A', 'H', 'V', 'O', 'I', 'C', 'P', 'W'].every(function (k) { return marks[k] > 0; }), JSON.stringify(marks));
+    ok('地图有尸群', marks['S'] > 0, JSON.stringify(marks));
+    ok('地标种类齐全', ['A', 'H', 'V', 'O', 'I', 'C', 'P', 'W', 'S'].every(function (k) { return marks[k] > 0; }), JSON.stringify(marks));
 
     Path.outfit = { '热食': 2, '药品': 1 };
     District.startTrip();
@@ -306,6 +307,182 @@
     })[0];
     if (leaveBtn) leaveBtn.click();
     eq('结束事件后栈为空', Events.eventStack.length, 0);
+
+    /* ---------- N 首屏与布局 ---------- */
+    ok('首屏有主面板', document.querySelectorAll('.location').length >= 1);
+    eq('菜单项数（去掉黑白后 4 项）', document.querySelectorAll('#menu .menuBtn').length, 4);
+    ok('资源栏已挂载', !!document.getElementById('storesContainer'));
+    ok('1280 宽无横向溢出', document.documentElement.scrollWidth <= window.innerWidth + 1,
+      'scrollW=' + document.documentElement.scrollWidth + ' win=' + window.innerWidth);
+    var contentBox = document.getElementById('content');
+    ok('宽屏正文居中', !!contentBox && contentBox.getBoundingClientRect().left > 100,
+      'left=' + (contentBox ? Math.round(contentBox.getBoundingClientRect().left) : 'n/a'));
+
+    /* ---------- O 断电偷取 ---------- */
+    resetState();
+    $SM.set('stores.罐头', 5, true);
+    $SM.set('game.population', 3, true);
+    $SM.set('game.blackTicks', 2, true);       // 下一次正好是第 3 拍：偷东西那拍
+    var realRandom = Math.random;
+    Math.random = function () { return 0.1; };
+    Shelter.blackoutTick();
+    Math.random = realRandom;
+    eq('断电第三拍偷罐头', $SM.get('stores.罐头', true), 4);
+    eq('偷东西的那拍不动人', $SM.get('game.population', true), 3);
+
+    /* ---------- P 人口来信条件 ---------- */
+    resetState();
+    $SM.set('game.buildings["睡铺"]', 1, true);
+    $SM.set('game.population', 0, true);
+    $SM.set('game.shelter.power', 39, true);
+    Shelter.increasePopulation();
+    eq('供电 39 不来人', $SM.get('game.population', true), 0);
+    $SM.set('game.shelter.power', 40, true);
+    Shelter.increasePopulation();
+    eq('供电 40 且有空位来 1 人', $SM.get('game.population', true), 1);
+    $SM.set('game.population', 5, true);
+    Shelter.increasePopulation();
+    eq('满员不来人', $SM.get('game.population', true), 5);
+
+    /* ---------- Q 建造造价与上限 ---------- */
+    resetState();
+    $SM.set('stores.木板', 5000, true);
+    eq('围挡首座造价 10', Shelter.Craftables['木板围挡'].cost()['木板'], 10);
+    $SM.set('game.buildings["木板围挡"]', 3, true);
+    eq('三座后造价 40', Shelter.Craftables['木板围挡'].cost()['木板'], 40);
+    $SM.set('game.buildings["木板围挡"]', 0, true);
+    for (var bd = 0; bd < 12; bd++) Shelter.craft('木板围挡', Shelter.Craftables['木板围挡']);
+    eq('围挡封顶 10 级', $SM.get('game.buildings["木板围挡"]', true), 10);
+    var woodAtCap = $SM.get('stores.木板', true);
+    Shelter.craft('木板围挡', Shelter.Craftables['木板围挡']);
+    eq('满级再建不扣料', $SM.get('stores.木板', true), woodAtCap);
+
+    /* ---------- R 推车与抽油 ---------- */
+    resetState();
+    $SM.set('stores.木板', 0, true);
+    Shelter.pryPlanks();
+    eq('拆货架基础 1 块', $SM.get('stores.木板', true), 1);
+    $SM.set('game.buildings["手推车"]', 1, true);
+    Shelter.pryPlanks();
+    eq('有推车后一次 2 块', $SM.get('stores.木板', true), 3);
+
+    resetState();
+    $SM.set('stores.柴油', 0, true);
+    Shelter.siphon();
+    eq('抽油 +1 柴油', $SM.get('stores.柴油', true), 1);
+    Shelter.siphonBtn.click();
+    eq('点按钮再 +1', $SM.get('stores.柴油', true), 2);
+    ok('抽油按钮进入冷却', Shelter.siphonBtn._onCooldown === true &&
+      Shelter.siphonBtn.classList.contains('disabled'));
+    Button.clearCooldown(Shelter.siphonBtn);
+
+    /* ---------- S 产线结算与长跑 ---------- */
+    resetState();
+    Engine.activeModule = Shelter;
+    var realSetTimeout = Engine.setTimeout;
+    Engine.setTimeout = function () { return 0; };   // 结算自己挂的下一拍不再排队
+    $SM.set('income["厨师"]', { delay: 1, stores: { '罐头': -2, '净水': -2, '热食': 1 } }, true);
+    $SM.set('stores.罐头', 500, true);
+    $SM.set('stores.净水', 500, true);
+    $SM.set('stores.热食', 0, true);
+    for (var tick = 0; tick < 10; tick++) $SM.collectIncome();
+    eq('十拍后罐头 -20', $SM.get('stores.罐头', true), 480);
+    eq('十拍后热食 +10', $SM.get('stores.热食', true), 10);
+    eq('十拍后净水 -20', $SM.get('stores.净水', true), 480);
+
+    $SM.set('stores.罐头', 1, true);
+    $SM.collectIncome();
+    eq('原料不足整条不结算', $SM.get('stores.罐头', true), 1);
+
+    for (var run = 0; run < 120; run++) $SM.collectIncome();
+    ok('120 拍长跑不出 NaN/负数',
+      isFinite($SM.get('stores.热食', true)) && isFinite($SM.get('stores.罐头', true)) &&
+      $SM.get('stores.罐头', true) >= 0,
+      '热食=' + $SM.get('stores.热食', true) + ' 罐头=' + $SM.get('stores.罐头', true));
+    Engine.setTimeout = realSetTimeout;
+
+    /* ---------- T 地图边界与键位 ---------- */
+    resetState();
+    District.FIGHT_CHANCE = 0;
+    $SM.set('features.location.district', true, true);
+    if (!District.panel) District.init();
+    // resetState 后 State 被换掉，地图要按 init 的同一套结构补回来
+    if (!$SM.get('game.district.map')) {
+      $SM.setM('game.district', {
+        map: District.generateMap(),
+        mask: District.blankMask(),
+        curPos: [District.HOME_POS[0], District.HOME_POS[1]]
+      });
+    }
+    Path.outfit = {};
+    District.startTrip();
+    $SM.set('game.district.curPos', [0, 0], true);
+    District.move(-1, 0);
+    eq('左边界不越界', District.pos().join(','), '0,0');
+    $SM.set('game.district.curPos', [30, 30], true);
+    District.move(1, 1);
+    eq('右下边界不越界', District.pos().join(','), '30,30');
+    $SM.set('game.district.curPos', [15, 15], true);
+    District.keyDown({ key: 'ArrowRight', preventDefault: function () { } });
+    eq('方向键右移一格', District.pos().join(','), '16,15');
+    District.active = false;
+
+    /* ---------- U 存档容错 ---------- */
+    Engine._store.setItem(Engine.SAVE_KEY, '{"stores":');
+    Engine.loadGame();
+    eq('坏存档回落到新局', State.version, Engine.VERSION);
+    ok('坏存档重置起始时间', Date.now() - $SM.get('playStats.start', true) < 5000);
+    Engine._store.removeItem(Engine.SAVE_KEY);
+    resetState();
+
+    /* ---------- V 概率分支 ---------- */
+    resetState();
+    Events.eventStack = [];
+    var branchRandom = Math.random;
+    Math.random = function () { return 0.05; };
+    Events.startEvent({
+      title: '岔口', scenes: {
+        start: {
+          text: ['路口。'],
+          buttons: { go: { text: '往前走', nextScene: { 0.3: 'left', 1: 'right' } } }
+        },
+        left: { text: ['左边。'], buttons: { ok: { text: '好', nextScene: 'end' } } },
+        right: { text: ['右边。'], buttons: { ok: { text: '好', nextScene: 'end' } } }
+      }
+    });
+    var goBtn = Array.prototype.slice.call(document.querySelectorAll('#buttons .button')).filter(function (b) {
+      return b.textContent.indexOf('往前走') >= 0;
+    })[0];
+    if (goBtn) goBtn.click();
+    Math.random = branchRandom;
+    eq('随机 0.05 走 0.3 那支', (document.getElementById('description') || {}).textContent, '左边。');
+    var okBtn = Array.prototype.slice.call(document.querySelectorAll('#buttons .button')).filter(function (b) {
+      return b.textContent.indexOf('好') >= 0;
+    })[0];
+    if (okBtn) okBtn.click();
+
+    /* ---------- W 成本足够时真的扣 ---------- */
+    resetState();
+    $SM.set('stores.药品', 2, true);
+    Events.eventStack = [];
+    Events.startEvent({
+      title: '给药', scenes: {
+        start: {
+          text: ['他伸手。'],
+          buttons: {
+            pay: { text: '给两片', cost: { '药品': 1 }, nextScene: 'end' },
+            no: { text: '不给', nextScene: 'end' }
+          }
+        }
+      }
+    });
+    var payBtn = Array.prototype.slice.call(document.querySelectorAll('#buttons .button')).filter(function (b) {
+      return b.textContent.indexOf('给两片') >= 0;
+    })[0];
+    ok('资源够时按钮可点', !!payBtn && !payBtn.classList.contains('disabled'));
+    if (payBtn) payBtn.click();
+    eq('点了就扣 1 药', $SM.get('stores.药品', true), 1);
+    eq('事件结束栈清空', Events.eventStack.length, 0);
 
   } catch (e) {
     rows.push({ name: '用例执行中断', ok: false, msg: String(e && e.message || e) });
