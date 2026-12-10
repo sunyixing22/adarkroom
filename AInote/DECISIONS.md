@@ -120,4 +120,19 @@
 
 未探索格 `.cell.fog` 文字透明，但用 `::after` 画 3px 圆点（夜间 `--ink-faint` @ .38，白底 @ .55）。
 
-**理由**：全透明的迷雾让整块地图在未探索时读起来像一块空白面板，玩家看不出这是网格、也不知道自己走了多远。**后果**：调 `.cell` 尺寸时圆点尺寸/偏移要一起改；点色跟随 `--ink-faint`，黑白主题自动适配。
+**理由**：全透明的迷雾让整块地图在未探索时读起来像一块空白面板，玩家看不出这是网格、也不知道走了多远。**后果**：调 `.cell` 尺寸时圆点尺寸/偏移要一起改；点色跟随 `--ink-faint`，黑白主题自动适配。
+
+### D-24 线上试玩走 GitHub Pages（`gh-pages` 分支），不用托管沙箱长期挂 · 生效
+
+`gh-pages` 分支是**独立孤儿分支**，根目录只放 `outbreak/` 的站点文件（`index.html`、`css/`、`script/`、`.nojekyll`），不含 `_test/`；Pages 源配置为 `gh-pages` / `/`，地址 `https://sunyixing22.github.io/adarkroom/`。
+
+**理由**：平台临时沙箱（`outbreak-store.app.workbuddy.host`）链接会随平台清理失效，Pages 地址固定、可长期分享。**后果**：`outbreak/` 每次改动后要重新同步到 `gh-pages`，命令为
+
+```bash
+rm -rf /tmp/ghp && mkdir -p /tmp/ghp && cd /tmp/ghp && git init -q -b gh-pages
+cp /e/adarkroom/outbreak/index.html . && cp -r /e/adarkroom/outbreak/css /e/adarkroom/outbreak/script . && touch .nojekyll
+git add -A && git commit -m "chore: publish outbreak to GitHub Pages"
+git push -f https://github.com/sunyixing22/adarkroom.git gh-pages
+```
+
+本机没有 `gh` CLI 与 `git subtree`，所以用临时目录重建分支再强推；不要改成把 `outbreak/` 整体推到站点根，那会把 `_test/`（含截图与 devDependency 脚本）也暴露到线上。
