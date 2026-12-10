@@ -28,17 +28,19 @@
 
 **理由**：`upstream` 指向 `doublespeakgames/adarkroom`，误推会污染他人仓库或直接失败报错。**后果**：推送只能走 `origin`（自己的 fork）。
 
-### D-04 文档目录 `docs/` 与上游 `doc/` 分离 · 生效
+### D-04 文档目录 `AInote/` 与上游 `doc/` 分离 · 生效
 
-`doc/` 是上游自带的翻译流程资料（`translation.txt`、`Events.xlsx`、`Zones.txt`），原样保留不动；本项目文档全部放 `docs/`。
+目录原名 `docs/`，2026-12-10 按用户要求改名为 `AInote/`（语义：放 AI 可直接读的笔记与手册），仅重命名、内容不变。同类结论：仓库不要出现与上游 `doc/` 同名的目录。
 
-**理由**：同名目录合并时必然冲突，且会让 `git merge upstream/main` 变脏。**后果**：不要再往 `doc/` 加文件；`docs/` 只放我们自己的内容。
+`doc/` 是上游自带的翻译流程资料（`translation.txt`、`Events.xlsx`、`Zones.txt`），原样保留不动；本项目文档全部放 `AInote/`。
+
+**理由**：同名目录合并时必然冲突，且会让 `git merge upstream/main` 变脏。**后果**：不要再往 `doc/` 加文件；`AInote/` 只放我们自己的内容。
 
 ### D-05 根目录 `AGENTS.md` 只做入口 · 生效
 
-根 `AGENTS.md` 保持极短，只写定位、必读顺序、三条红线，正文在 `docs/AGENTS.md`。
+根 `AGENTS.md` 保持极短，只写定位、必读顺序、三条红线，正文在 `AInote/AGENTS.md`。
 
-**理由**：AI 工具只在根目录自动发现 `AGENTS.md`，但根 README 面向人类读者，不适合塞操作细节；入口 + 分册避免同一知识两处维护。**后果**：改操作手册只改 `docs/AGENTS.md`，根文件仅在「必读清单」变化时同步。
+**理由**：AI 工具只在根目录自动发现 `AGENTS.md`，但根 README 面向人类读者，不适合塞操作细节；入口 + 分册避免同一知识两处维护。**后果**：改操作手册只改 `AInote/AGENTS.md`，根文件仅在「必读清单」变化时同步。
 
 ### D-06 锁文件只认 `yarn.lock`，拒绝 `package-lock.json` · 生效
 

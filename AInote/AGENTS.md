@@ -49,7 +49,7 @@ script/
 lang/                 25 个语言包 + langs.js；zh_cn、zh_tw 已存在
 lib/                  jquery、translate.js(gettext 风格 _())、base64
 doc/                  上游资料（translation.txt、Events.xlsx、Zones.txt）—— 别动
-docs/                 本项目文档（本文件、ARCHITECTURE.md、DECISIONS.md）
+AInote/                本项目文档（本文件、ARCHITECTURE.md、DECISIONS.md）
 ```
 
 内容量分布很不均匀：`script/events/setpieces.js` 3587 行、`executioner.js` 2343 行，**剧情和地牢几乎全在这两个文件里**，改故事不用碰引擎。
