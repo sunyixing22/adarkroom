@@ -271,6 +271,68 @@
     eq('事件栈清空', Events.eventStack.length, 0);
     eq('结束后恢复输入', Engine.keyLock, false);
 
+    /* ---------- H2 治疗量：一份热食 8、一罐 3，且不破上限 ---------- */
+    resetState();
+    $SM.set('stores.热食', 0, true);
+    $SM.set('stores.罐头', 0, true);
+    $SM.set('outfit["热食"]', 3, true);
+    $SM.set('outfit["罐头"]', 1, true);
+    $SM.set('outfit["药品"]', 1, true);
+    Path.outfit = { '热食': 3, '罐头': 1, '药品': 1 };
+    Events.startEvent({
+      title: '测试补给', scenes: {
+        start: {
+          text: ['它还站着。'], combat: true,
+          enemy: { name: '行尸', health: 999, damage: 0, delay: 99, infect: 0 },
+          nextScene: 'end'
+        }
+      }
+    });
+    Events.stopEnemyTimer();   // 别让敌方计时器在断言中途插一脚
+    var btnBy = function (txt) {
+      return Array.prototype.slice.call(document.querySelectorAll('#buttons .button')).filter(function (b) {
+        return b.textContent.indexOf(txt) >= 0;
+      })[0];
+    };
+    ok('有「吃一份」（热食按钮改了文案）', !!btnBy('吃一份'));
+    ok('旧的「垫一口」不再出现', !btnBy('垫一口'));
+
+    Events.fight.hp = 2;
+    btnBy('吃一份').click();
+    eq('一份热食回 8 血', Math.round(Events.fight.hp), 10);
+    eq('吃掉一份热食', Path.outfit['热食'], 2);
+    eq('存档里的背包也减了', $SM.get('outfit["热食"]', true), 2);
+
+    Events.fight.hp = 1;
+    Events.renderAttackButtons({});
+    ok('有「开一罐」', !!btnBy('开一罐'));
+    btnBy('开一罐').click();
+    eq('一罐回 3 血', Math.round(Events.fight.hp), 4);
+    eq('开掉一罐', Path.outfit['罐头'], 0);
+    Events.renderAttackButtons({});
+    ok('罐头吃光后按钮消失（不能无限开）', !btnBy('开一罐'));
+
+    // 残血 8 时吃一份：只补到上限 10，不溢出到 16
+    Events.fight.hp = 8;
+    Events.renderAttackButtons({});
+    btnBy('吃一份').click();
+    eq('回血不破上限', Math.round(Events.fight.hp), 10);
+    eq('第二份也吃掉了', Path.outfit['热食'], 1);
+
+    // 药品仍在，且是 8（热食与它齐平，但药品只能搜刮）
+    Events.fight.hp = 1;
+    Events.renderAttackButtons({});
+    ok('药品按钮还在', !!btnBy('吃药'));
+    btnBy('吃药').click();
+    eq('吃药回 8 血', Math.round(Events.fight.hp), 9);
+
+    // 吃掉的不能退回店里：只剩 1 份热食，回店只退这 1 份
+    District.recoverOutfit();
+    eq('回店只退还剩下的那份热食', $SM.get('stores.热食', true), 1);
+    eq('吃掉的罐头不退还', $SM.get('stores.罐头', true), 0);
+    eq('吃掉的药品不退还', $SM.get('stores.药品', true), 0);
+    Events.eventStack.length = 0;
+
     /* ---------- I 伤口与感染 ---------- */
     resetState();
     $SM.set('character.bites', 0, true);

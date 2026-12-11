@@ -259,6 +259,14 @@ var Events = {
 		Events.startEnemyTimer();
 	},
 
+	/* 战斗里消耗背包：`Path.outfit` 是按钮判定与回店退还的依据，必须同步减。
+	   原先只扣存档里的 outfit，结果按钮永不消失（可以无限吃）、回店还全额退还。 */
+	consumeOutfit: function (key) {
+		if (Path.outfit && (Path.outfit[key] || 0) > 0) Path.outfit[key] -= 1;
+		var inBag = $SM.get('outfit["' + key + '"]', true);
+		if (inBag > 0) $SM.set('outfit["' + key + '"]', inBag - 1, true);
+	},
+
 	maxHp: function () {
 		// 每处未处理的咬伤都压上限：伤在身上，力气就少一分
 		var wound = Math.min(6, $SM.bites ? $SM.bites() : 0);
@@ -296,7 +304,7 @@ var Events = {
 			wrap.appendChild(Button.Button({
 				text: '吃药', cooldown: 6,
 				click: function () {
-					$SM.add('outfit["药品"]', -1);
+					Events.consumeOutfit('药品');
 					var heal = 8 + ($SM.hasPerk('狠手') ? 2 : 0);
 					Events.fight.hp = Math.min(Events.maxHp(), Events.fight.hp + heal);
 					Events.refreshHp();
@@ -304,12 +312,14 @@ var Events = {
 				}
 			}));
 		}
+		// 一份热食 = 2 罐 + 2 水 煮出来的，回血量必须高过「两罐生吃」（6）
+		// 才算对得起那道工序；8 与药品齐平，但药品只能搜刮、热食可量产
 		if ((Path.outfit['热食'] || 0) > 0) {
 			wrap.appendChild(Button.Button({
-				text: '垫一口', cooldown: 5,
+				text: '吃一份', cooldown: 5,
 				click: function () {
-					$SM.add('outfit["热食"]', -1);
-					var heal = 4;
+					Events.consumeOutfit('热食');
+					var heal = 8;
 					Events.fight.hp = Math.min(Events.maxHp(), Events.fight.hp + heal);
 					Events.refreshHp();
 					Events.floatText('+' + heal, true);
@@ -321,7 +331,7 @@ var Events = {
 			wrap.appendChild(Button.Button({
 				text: '开一罐', cooldown: 5,
 				click: function () {
-					$SM.add('outfit["罐头"]', -1);
+					Events.consumeOutfit('罐头');
 					var heal = 3;
 					Events.fight.hp = Math.min(Events.maxHp(), Events.fight.hp + heal);
 					Events.refreshHp();
@@ -334,7 +344,7 @@ var Events = {
 			var tb = Button.Button({
 				text: '清创', cooldown: 5,
 				click: function () {
-					if ((Path.outfit['药品'] || 0) > 0) $SM.add('outfit["药品"]', -1);
+					if ((Path.outfit['药品'] || 0) > 0) Events.consumeOutfit('药品');
 					else $SM.add('stores.药品', -1);
 					$SM.set('character.bites', Math.max(0, $SM.bites() - 1), true);
 					$SM.set('character.infection', Math.max(0, $SM.infection() - 28), true);
