@@ -92,7 +92,26 @@ async function http(p, method = 'GET') {
         Path.outfit = { '热食': 2, '药品': 1, '木棍': 1 };
         District.startTrip();
         District.FIGHT_CHANCE = 0;
-        District.move(1, 0); District.move(1, 0); District.move(0, -1);
+        // 走一小段，好让截图里有脚印；地标事件临时摘掉，避免走着走着弹事件
+        var realSetpiece = District.SETPIECE;
+        District.SETPIECE = {};
+        var walk = [[1,0],[1,0],[0,1],[1,0],[1,0],[1,0],[0,-1],[0,-1],[1,0],[1,0],[0,1],[0,1]];
+        for (var wi = 0; wi < walk.length; wi++) District.move(walk[wi][0], walk[wi][1]);
+        District.SETPIECE = realSetpiece;
+        // 顺手把最近的一处地标标成「搜过了」，截图里能看到小写
+        var dmap = $SM.get('game.district.map'), best = null, bestD = 99, bestKey = null;
+        for (var bx = 0; bx <= 30; bx++) {
+          for (var by = 0; by <= 30; by++) {
+            if (!dmap[bx] || !realSetpiece[dmap[bx][by]]) continue;
+            var dd = Math.abs(bx - 16) + Math.abs(by - 15);
+            if (dd < bestD) { bestD = dd; best = [bx, by]; bestKey = realSetpiece[dmap[bx][by]]; }
+          }
+        }
+        if (best) {
+          $SM.set('game.district.used["' + bestKey + '_' + best[0] + '_' + best[1] + '"]', 1, true);
+          District.reveal(best[0], best[1]);
+        }
+        District.render();
         Engine.travelTo(Shelter, true);
         $SM.fireUpdate('all');
       })();

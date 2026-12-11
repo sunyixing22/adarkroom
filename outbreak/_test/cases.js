@@ -670,6 +670,47 @@
     $SM.set('game.district.curPos', [15, 15], true);
     District.keyDown({ key: 'ArrowRight', preventDefault: function () { } });
     eq('方向键右移一格', District.pos().join(','), '16,15');
+
+    /* 走过的路与搜空的地标都要留痕 */
+    $SM.set('game.district.curPos', [15, 15], true);
+    District.startTrip();
+    District.move(1, 0);
+    District.move(0, 1);
+    var trip = $SM.get('game.district.trip');
+    var trail = $SM.get('game.district.trail');
+    eq('这一趟记了起点', trip[15][15], 1);
+    eq('这一趟记了走过的一格', trip[16][15], 1);
+    eq('历来脚印也记下了', trail[16][15], 1);
+
+    District.render();
+    var cellsAt = function (x, y) { return District.mapBox.children[y].children[x]; };
+    eq('这一趟的格子画成 •', cellsAt(16, 15).textContent, '•');
+    ok('这一趟的脚印带 now', cellsAt(16, 15).classList.contains('now'));
+
+    // 只属于以前那趟的格子：灰点，不带 now
+    trail[20][15] = 1;
+    if (trip[20]) trip[20][15] = 0;
+    $SM.set('game.district.trail', trail, true);
+    $SM.set('game.district.trip', trip, true);
+    District.reveal(20, 15);   // 走过的地方一定被照亮过，先补上再验渲染
+    District.render();
+    eq('以前走过的格子画成 ·', cellsAt(20, 15).textContent, '·');
+    ok('以前的脚印不是暖色', !cellsAt(20, 15).classList.contains('now'));
+
+    // 地标搜空 → 小写 + 退色
+    var dmap = $SM.get('game.district.map');
+    var spot = null, spotKey = null;
+    for (var mx = 0; mx <= 30 && !spot; mx++) {
+      for (var my = 0; my <= 30 && !spot; my++) {
+        if (dmap[mx] && District.SETPIECE[dmap[mx][my]]) { spot = [mx, my]; spotKey = District.SETPIECE[dmap[mx][my]]; }
+      }
+    }
+    ok('地图里有地标', !!spot);
+    $SM.set('game.district.used["' + spotKey + '_' + spot[0] + '_' + spot[1] + '"]', 1, true);
+    District.reveal(spot[0], spot[1]);
+    District.render();
+    eq('搜空的地标显示小写', cellsAt(spot[0], spot[1]).textContent, dmap[spot[0]][spot[1]].toLowerCase());
+    ok('搜空的地标淡成 spent', cellsAt(spot[0], spot[1]).classList.contains('spent'));
     District.active = false;
 
     /* ---------- U 存档容错 ---------- */

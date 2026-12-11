@@ -110,6 +110,8 @@ var District = {
 		legend.appendChild(el('span', '', 'A 便利店　H 居民楼　V 药店　O 超市　I 五金店'));
 		legend.appendChild(el('br'));
 		legend.appendChild(el('span', '', 'C 加油站　P 派出所　S 尸群　W 立交　X 出城口'));
+		legend.appendChild(el('br'));
+		legend.appendChild(el('span', '', '• 这一趟的脚印　· 以前走过的　小写 已搜过'));
 		panel.appendChild(legend);
 
 		var kbd = el('div', 'kbd');
@@ -226,6 +228,9 @@ var District = {
 		District.steps = 0;
 		District.sinceFight = 99;
 		$SM.set('game.district.curPos', [District.HOME_POS[0], District.HOME_POS[1]], true);
+		// 每趟重新记脚印：`trip` 是这一趟，`trail` 是历来走过的全部
+		$SM.set('game.district.trip', District.blankMask(), true);
+		District.markTrail(District.HOME_POS[0], District.HOME_POS[1]);
 		District.reveal(District.HOME_POS[0], District.HOME_POS[1]);
 		District.render();
 	},
@@ -246,6 +251,18 @@ var District = {
 		$SM.set('game.district.mask', mask, true);
 	},
 
+	/* 走过就留痕。用网格而不是点列：31×31 与 mask 同形，渲染时一次下标就够 */
+	markTrail: function (x, y) {
+		var trip = $SM.get('game.district.trip') || District.blankMask();
+		var all = $SM.get('game.district.trail') || District.blankMask();
+		if (!trip[x]) trip[x] = [];
+		if (!all[x]) all[x] = [];
+		trip[x][y] = 1;
+		all[x][y] = 1;
+		$SM.set('game.district.trip', trip, true);
+		$SM.set('game.district.trail', all, true);
+	},
+
 	move: function (dx, dy) {
 		if (!District.active) {
 			Notifications.notify(District, '还没出门', true);
@@ -258,6 +275,7 @@ var District = {
 		$SM.set('game.district.curPos', [x, y], true);
 		District.steps++;
 		District.consume();
+		District.markTrail(x, y);
 		District.reveal(x, y);
 		District.render();
 
@@ -316,6 +334,8 @@ var District = {
 		if (!this.panel) return;
 		var map = $SM.get('game.district.map');
 		var mask = $SM.get('game.district.mask');
+		var trail = $SM.get('game.district.trail');
+		var trip = $SM.get('game.district.trip');
 		var p = District.pos();
 
 		if (this.statusLine) {
@@ -341,8 +361,27 @@ var District = {
 					c.className = 'cell fog';
 				} else {
 					var t = map[x][y];
-					c.textContent = t;
-					c.className = 'cell tile' + (t !== '.' && t !== ',' && t !== ';' ? ' mark' : '');
+					var here = !!(trip && trip[x] && trip[x][y]);
+					var before = !!(trail && trail[x] && trail[x][y]);
+					var spot = District.SETPIECE[t];
+					// 搜空的地标改成小写：字母还在，但一眼看得出这处已经没东西了
+					var spent = !!spot && $SM.get('game.district.used["' + spot + '_' + x + '_' + y + '"]', true);
+					if (spent) {
+						c.textContent = t.toLowerCase();
+						c.className = 'cell tile mark spent';
+					} else if (t !== '.' && t !== ',' && t !== ';') {
+						c.textContent = t;
+						c.className = 'cell tile mark';
+					} else if (here) {
+						c.textContent = '•';
+						c.className = 'cell tile walked now';
+					} else if (before) {
+						c.textContent = '·';
+						c.className = 'cell tile walked';
+					} else {
+						c.textContent = t;
+						c.className = 'cell tile';
+					}
 				}
 				line.appendChild(c);
 			}
