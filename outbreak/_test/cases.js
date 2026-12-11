@@ -515,6 +515,17 @@
     eq('木板行显示 +36/分', woodRateTxt, '+36/分');
     eq('柴油行显示 +2.4/分', rowByName('柴油').querySelector('.sr').textContent, '+2.4/分');
     ok('正增长标 up', rowByName('木板').querySelector('.sr').classList.contains('up'));
+    // 库存与产线分开判：三条饮食命脉归零也要留在侧栏
+    $SM.set('stores.罐头', 0, true);
+    $SM.set('stores.净水', 0, true);
+    $SM.set('stores.热食', 0, true);
+    Stores.update();
+    ok('罐头归零仍在侧栏', !!rowByName('罐头'));
+    eq('罐头归零显示 0', rowByName('罐头').querySelector('.sv').textContent, '0');
+    ok('没有厨师时罐头行也在（不再靠增速吊着）', rowByName('罐头').querySelector('.sr').textContent === '');
+    ok('净水归零仍在侧栏', !!rowByName('净水'));
+    ok('热食归零仍在侧栏', !!rowByName('热食'));
+
 
     // 厨师开火：罐头/净水是净支出的，要能一眼看出在漏
     $SM.set('game.buildings["厨房"]', 1, true);
