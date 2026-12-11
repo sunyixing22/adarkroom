@@ -89,7 +89,7 @@ async function http(p, method = 'GET') {
         $SM.set('game.workers["守卫"]', 1, true);
         Yard.update(); Yard.updateIncome();
         Loadout.update();
-        Path.outfit = { '热食': 2, '药品': 1, '木棍': 1 };
+        Path.outfit = { '热食': 9, '药品': 1, '木棍': 1 };
         District.startTrip();
         District.FIGHT_CHANCE = 0;
         // 走一小段，好让截图里有脚印；地标事件临时摘掉，避免走着走着弹事件

@@ -646,6 +646,49 @@
       '热食=' + $SM.get('stores.热食', true) + ' 罐头=' + $SM.get('stores.罐头', true));
     Engine.setTimeout = realSetTimeout;
 
+    /* ---------- T0 干粮与水的显示 ---------- */
+    resetState();
+    District.FIGHT_CHANCE = 0;
+    $SM.set('features.location.district', true, true);
+    if (!District.panel) District.init();
+    if (!$SM.get('game.district.map')) {
+      $SM.setM('game.district', {
+        map: District.generateMap(),
+        mask: District.blankMask(),
+        curPos: [District.HOME_POS[0], District.HOME_POS[1]]
+      });
+    }
+    $SM.set('stores.热食', 5, true);
+    $SM.set('stores.罐头', 4, true);
+    Path.outfit = {};
+    District.active = false;
+    District.render();
+    ok('没出门时干粮按店里存货算', /干粮 14 步/.test(District.statusLine.textContent), District.statusLine.textContent);
+    ok('没出门时水按水壶容量算', /水 10/.test(District.statusLine.textContent), District.statusLine.textContent);
+
+    Path.outfit = { '热食': 3, '罐头': 2 };
+    District.startTrip();
+    ok('出发时干粮 = 3×2 + 2 = 8', /干粮 8/.test(District.statusLine.textContent), District.statusLine.textContent);
+    var sp = District.SETPIECE; District.SETPIECE = {};
+    District.move(1, 0);
+    District.move(0, 1);
+    District.SETPIECE = sp;
+    ok('走两步后干粮 7', /干粮 7/.test(District.statusLine.textContent), District.statusLine.textContent);
+    ok('走两步后水 8', /水 8/.test(District.statusLine.textContent), District.statusLine.textContent);
+
+    // 回到家：体力显示满、前缀写明未出发、干粮回到「店里这些能换几步」
+    District.health = 3;
+    District.active = false;
+    District.render();
+    ok('在家体力显示满', /体力 10\/10/.test(District.statusLine.textContent), District.statusLine.textContent);
+    ok('在家标注未出发', /^未出发/.test(District.statusLine.textContent), District.statusLine.textContent);
+    ok('在家干粮按存货算', /干粮 14 步/.test(District.statusLine.textContent), District.statusLine.textContent);
+
+    // 存货一变，状态行立刻跟上，不用等切页
+    $SM.add('stores.罐头', 6);
+    ok('加罐头后干粮变 20 步', /干粮 20 步/.test(District.statusLine.textContent), District.statusLine.textContent);
+    District.active = false;
+
     /* ---------- T 地图边界与键位 ---------- */
     resetState();
     District.FIGHT_CHANCE = 0;

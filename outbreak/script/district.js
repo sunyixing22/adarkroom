@@ -114,6 +114,11 @@ var District = {
 		legend.appendChild(el('span', '', '• 这一趟的脚印　· 以前走过的　小写 已搜过'));
 		panel.appendChild(legend);
 
+		$.Dispatch('stateUpdate').subscribe(function (e) {
+			if (!District.statusLine) return;
+			if (e.category === 'stores' || e.category === 'all' || e.category === 'character') District.updateStatus();
+		});
+
 		var kbd = el('div', 'kbd');
 		kbd.innerHTML = '<b>W</b><b>A</b><b>S</b><b>D</b> 或方向键移动　·　<b>←</b><b>→</b> 切页';
 		panel.appendChild(kbd);
@@ -338,13 +343,7 @@ var District = {
 		var trip = $SM.get('game.district.trip');
 		var p = District.pos();
 
-		if (this.statusLine) {
-			var max = Events.maxHp ? Events.maxHp() : 10;
-			this.statusLine.textContent =
-				'体力 ' + Math.max(0, Math.round(District.health)) + '/' + max +
-				'　干粮 ' + Math.max(0, District.food) +
-				'　水 ' + Math.max(0, District.water);
-		}
+		District.updateStatus();
 
 		if (!map || !this.mapBox) return;
 		clear(this.mapBox);
@@ -390,6 +389,33 @@ var District = {
 
 		// 图比一屏大，滚到玩家身上，别让人每次自己找 @
 		this.centerOnPlayer(p);
+	},
+
+	/* 干粮统一换算成「还能走几步」：一份热食两步，一罐一步。
+	   在途读实际余量；在家读店里现在这些吃的能换几步——以前这里
+	   读的是上一趟留下的模块变量，回家后恒为 0，看着像坏了。 */
+	foodBudget: function () {
+		if (District.active) return Math.max(0, District.food);
+		var meals = $SM.get('stores.热食', true) || 0;
+		var cans = $SM.get('stores.罐头', true) || 0;
+		return meals * District.MOVES_PER_FOOD + cans * District.CAN_MOVES;
+	},
+
+	waterBudget: function () {
+		if (District.active) return Math.max(0, District.water);
+		return (typeof Loadout !== 'undefined' && Loadout.getWater) ? Loadout.getWater() : Math.max(0, District.water);
+	},
+
+	updateStatus: function () {
+		if (!this.statusLine) return;
+		var max = Events.maxHp ? Events.maxHp() : 10;
+		// 在家的时候体力是睡回来的，别拿上一趟的残血糊弄人
+		var hp = District.active ? Math.max(0, Math.round(District.health)) : max;
+		this.statusLine.textContent =
+			(District.active ? '' : '未出发　') +
+			'体力 ' + hp + '/' + max +
+			'　干粮 ' + District.foodBudget() + ' 步' +
+			'　水 ' + District.waterBudget();
 	},
 
 	centerOnPlayer: function (p) {
