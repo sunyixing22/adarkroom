@@ -131,9 +131,23 @@
     ok('减员先扣打水工，抽油工最后', $SM.get('game.workers["打水工"]', true) === 0 &&
       $SM.get('game.workers["抽油工"]', true) === 1);
 
+    /* ---------- E4 拾铁人：铁皮唯一的自动来源 ---------- */
+    $SM.set('game.population', 2, true);
+    $SM.set('game.workers["打水工"]', 0, true);
+    $SM.set('game.workers["抽油工"]', 0, true);
+    $SM.set('game.workers["拾铁人"]', 0, true);
+    Yard.assign('拾铁人', 1);
+    eq('派 1 个拾铁人', $SM.get('game.workers["拾铁人"]', true), 1);
+    Yard.updateIncome();
+    var ironInc = $SM.get('income["拾铁人"]', true);
+    ok('拾铁人有产线（没有建筑也能派）', !!ironInc);
+    eq('拾铁人十秒 2 片', ironInc.stores['铁皮'], 2);
+    eq('拾铁人占一个人', Yard.getAssigned(), 1);
+
     // 收尾：把人口与工位清回去，后续商店断言按「没人」算
     $SM.set('game.population', 0, true);
     $SM.set('game.workers["抽油工"]', 0, true);
+    $SM.set('game.workers["拾铁人"]', 0, true);
 
     Stores.update();
     var popRow = null;

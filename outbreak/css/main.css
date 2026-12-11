@@ -201,8 +201,10 @@ body {
 	font-size: 13px;
 }
 .row.dim { color: var(--ink-faint); border: none; }
-/* 分工行比建造行紧一些：工种会越开越多，六行要能整块放进面板，不然最后一行被滚出视野 */
+/* 分工行比建造行紧一些：工种会越开越多，要尽量整块放进面板，不然最后一行被滚出视野 */
 .workerRow { padding: 2px 0; }
+#yardPanel .row { padding: 3px 0; }
+#yardPanel .workerRow { padding: 2px 0; }
 .rowKey { min-width: 74px; color: var(--ink); }
 .rowVal { min-width: 48px; color: var(--amber); font-variant-numeric: tabular-nums; }
 .rowCost { flex: 1; color: var(--ink-faint); font-size: 12px; }
