@@ -682,11 +682,15 @@
     District.render();
     ok('在家体力显示满', /体力 10\/10/.test(District.statusLine.textContent), District.statusLine.textContent);
     ok('在家标注未出发', /^未出发/.test(District.statusLine.textContent), District.statusLine.textContent);
-    ok('在家干粮按存货算', /干粮 14 步/.test(District.statusLine.textContent), District.statusLine.textContent);
+    // 走两步可能顺手捡到罐头，所以按当时的存货现算，不写死数字
+    var homeSteps = function () {
+      return $SM.get('stores.热食', true) * 2 + $SM.get('stores.罐头', true);
+    };
+    ok('在家干粮按存货算', District.statusLine.textContent.indexOf('干粮 ' + homeSteps() + ' 步') >= 0, District.statusLine.textContent);
 
     // 存货一变，状态行立刻跟上，不用等切页
     $SM.add('stores.罐头', 6);
-    ok('加罐头后干粮变 20 步', /干粮 20 步/.test(District.statusLine.textContent), District.statusLine.textContent);
+    ok('加罐头后干粮立刻变', District.statusLine.textContent.indexOf('干粮 ' + homeSteps() + ' 步') >= 0, District.statusLine.textContent);
     District.active = false;
 
     /* ---------- T 地图边界与键位 ---------- */
