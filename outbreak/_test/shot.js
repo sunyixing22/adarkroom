@@ -96,8 +96,26 @@ async function http(p, method = 'GET') {
         var realSetpiece = District.SETPIECE;
         District.SETPIECE = {};
         var walk = [[1,0],[1,0],[0,1],[1,0],[1,0],[1,0],[0,-1],[0,-1],[1,0],[1,0],[0,1],[0,1]];
-        for (var wi = 0; wi < walk.length; wi++) District.move(walk[wi][0], walk[wi][1]);
+        var walkedPath = [District.pos().slice()];
+        for (var wi = 0; wi < walk.length; wi++) {
+          District.move(walk[wi][0], walk[wi][1]);
+          walkedPath.push(District.pos().slice());
+        }
         District.SETPIECE = realSetpiece;
+
+        // 补给点：在刚走过的路上放两箱，一箱开过、一箱没开，截图里能同时看到亮 + 与淡 +
+        var dmap0 = $SM.get('game.district.map');
+        var ground = walkedPath.filter(function (w) { return dmap0[w[0]] && District.isGround(dmap0[w[0]][w[1]]); });
+        if (ground.length >= 3) {
+          var sup0 = $SM.get('game.district.supply') || [];
+          var openCell = ground[3];
+          var fullCell = ground[ground.length - 2];
+          sup0[0] = { x: openCell[0], y: openCell[1], taken: true, loot: { '罐头': 2, '净水': 1 } };
+          sup0[1] = { x: fullCell[0], y: fullCell[1], taken: false, loot: { '罐头': 3, '净水': 2, '木板': 4 } };
+          $SM.set('game.district.supply', sup0, true);
+          District.reveal(openCell[0], openCell[1]);
+          District.reveal(fullCell[0], fullCell[1]);
+        }
         // 顺手把最近的一处地标标成「搜过了」，截图里能看到小写
         var dmap = $SM.get('game.district.map'), best = null, bestD = 99, bestKey = null;
         for (var bx = 0; bx <= 30; bx++) {

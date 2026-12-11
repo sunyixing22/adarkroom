@@ -40,6 +40,18 @@ var District = {
 	   背包几乎没变化，体感就是「什么都没有」。拉到 10%。 */
 	LOOT_CHANCE: 0.10,
 
+	/* 路上的补给点：撒在离家几格到十几格的街面上，走过即捡（不弹面板）。
+	   给的东西量小，只补「走半天什么都没捡到」的空手；捡过的格子留一个淡色的 +。 */
+	SUPPLY_COUNT: 16,
+	SUPPLY_NEAR: 3,
+	SUPPLY_FAR: 12,
+	SUPPLY_DRUG: 0.3,
+	SUPPLY_TABLE: {
+		'罐头': { min: 1, max: 3 },
+		'净水': { min: 1, max: 2 },
+		'木板': { min: 2, max: 4 }
+	},
+
 	Weapons: {
 		'空手': { verb: '打', type: 'unarmed', damage: 1, cooldown: 2 },
 		'木棍': { verb: '抡', type: 'melee', damage: 2, cooldown: 2 },
@@ -64,11 +76,15 @@ var District = {
 		$SM.set('features.location.district', true, true);
 
 		if (!$SM.get('game.district.map')) {
+			var freshMap = District.generateMap();
 			$SM.setM('game.district', {
-				map: District.generateMap(),
+				map: freshMap,
 				mask: District.blankMask(),
-				curPos: [District.HOME_POS[0], District.HOME_POS[1]]
+				curPos: [District.HOME_POS[0], District.HOME_POS[1]],
+				supply: District.seedSupply(freshMap)
 			});
+		} else {
+			District.ensureSupply();
 		}
 
 		this.tab = Header.addLocation('街区', 'district', District);
@@ -111,7 +127,7 @@ var District = {
 		legend.appendChild(el('br'));
 		legend.appendChild(el('span', '', 'C 加油站　P 派出所　S 尸群　W 立交　X 出城口'));
 		legend.appendChild(el('br'));
-		legend.appendChild(el('span', '', '• 这一趟的脚印　· 以前走过的　小写 已搜过'));
+		legend.appendChild(el('span', '', '• 这一趟的脚印　· 以前走过的　小写 已搜过　+ 补给点'));
 		panel.appendChild(legend);
 
 		$.Dispatch('stateUpdate').subscribe(function (e) {
@@ -222,6 +238,64 @@ var District = {
 		return t === District.TILE.STREET || t === District.TILE.RUBBLE || t === District.TILE.JAM;
 	},
 
+	/* 老存档：地图已生成、但没有补给点，补撒一次（位置只落在地面上） */
+	ensureSupply: function () {
+		var map = $SM.get('game.district.map');
+		if (!map || $SM.get('game.district.supply')) return;
+		$SM.set('game.district.supply', District.seedSupply(map), true);
+	},
+
+	/* 撒补给点：只落在街面上（地标格不放，免得和搜刮面板撞），
+	   距家 SUPPLY_NEAR~SUPPLY_FAR 格，同一格只放一个 */
+	seedSupply: function (map) {
+		var R = District.RADIUS;
+		var out = [];
+		for (var guard = 0; guard < 6000 && out.length < District.SUPPLY_COUNT; guard++) {
+			var rr = Math.floor(Math.random() * (District.SUPPLY_FAR - District.SUPPLY_NEAR + 1)) + District.SUPPLY_NEAR;
+			var xd = Math.floor(Math.random() * (rr * 2 + 1)) - rr;
+			var yd = rr - Math.abs(xd);
+			if (Math.random() < 0.5) yd = -yd;
+			var x = R + xd, y = R + yd;
+			if (x < 0 || x > R * 2 || y < 0 || y > R * 2) continue;
+			if (!map[x] || !District.isGround(map[x][y])) continue;
+			var dup = false;
+			for (var i = 0; i < out.length; i++) if (out[i].x === x && out[i].y === y) dup = true;
+			if (dup) continue;
+			out.push({ x: x, y: y, taken: false, loot: District.rollSupply() });
+		}
+		return out;
+	},
+
+	rollSupply: function () {
+		var loot = {};
+		for (var k in District.SUPPLY_TABLE) {
+			var t = District.SUPPLY_TABLE[k];
+			loot[k] = Math.floor(Math.random() * (t.max - t.min + 1)) + t.min;
+		}
+		if (Math.random() < District.SUPPLY_DRUG) loot['药品'] = 1;
+		return loot;
+	},
+
+	/* 走到补给点上就开箱。返回捡到的清单（给通知用），没东西返回 null */
+	takeSupply: function (x, y) {
+		var list = $SM.get('game.district.supply');
+		if (!list) return null;
+		for (var i = 0; i < list.length; i++) {
+			var box = list[i];
+			if (box.x !== x || box.y !== y || box.taken) continue;
+			box.taken = true;
+			$SM.set('game.district.supply', list, true);
+			var got = [];
+			for (var k in box.loot) {
+				var n = box.loot[k];
+				if (n > 0) { $SM.add('stores["' + k + '"]', n, true); got.push(k + ' ×' + n); }
+			}
+			$SM.fireUpdate('stores', true);
+			return got;
+		}
+		return null;
+	},
+
 	/* ---------- 行程 ---------- */
 
 	startTrip: function () {
@@ -282,9 +356,13 @@ var District = {
 		District.consume();
 		District.markTrail(x, y);
 		District.reveal(x, y);
+		var crate = District.takeSupply(x, y);
 		District.render();
 
 		if (District.health <= 0) { District.collapse(); return; }
+
+		// 补给点：整箱拿走，报一次给玩家，不用按键
+		if (crate && crate.length) Notifications.notify(District, '路边有个纸箱：' + crate.join('、'), true);
 
 		// 顺路捡点东西
 		if (Math.random() < District.LOOT_CHANCE) {
@@ -341,7 +419,14 @@ var District = {
 		var mask = $SM.get('game.district.mask');
 		var trail = $SM.get('game.district.trail');
 		var trip = $SM.get('game.district.trip');
+		var supply = $SM.get('game.district.supply') || [];
 		var p = District.pos();
+
+		// 'x,y' → 1 未开 / 2 已开，渲染时一次下标就够
+		var crateAt = {};
+		for (var ci = 0; ci < supply.length; ci++) {
+			crateAt[supply[ci].x + ',' + supply[ci].y] = supply[ci].taken ? 2 : 1;
+		}
 
 		District.updateStatus();
 
@@ -371,6 +456,13 @@ var District = {
 					} else if (t !== '.' && t !== ',' && t !== ';') {
 						c.textContent = t;
 						c.className = 'cell tile mark';
+					} else if (crateAt[x + ',' + y] === 1) {
+						// 补给点：未开是亮的 +，开过留一个淡的
+						c.textContent = '+';
+						c.className = 'cell supply';
+					} else if (crateAt[x + ',' + y] === 2) {
+						c.textContent = '+';
+						c.className = 'cell supply gone';
 					} else if (here) {
 						c.textContent = '•';
 						c.className = 'cell tile walked now';

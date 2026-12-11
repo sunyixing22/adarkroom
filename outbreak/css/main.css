@@ -391,6 +391,10 @@ body.light .cell.fog::after { opacity: .55; }
 .cell.walked.now { color: var(--amber); background: rgba(224,160,60,.13); }
 /* 搜空的地标：字母改成小写，颜色退一档但还能看清 */
 .cell.spent { color: #6b7075; }
+/* 补给点：没开是亮一点的 +（比地标高一个档，值得绕两步），
+   开过只剩淡色，告诉你「这条路上这里已经拿过了」 */
+.cell.supply { color: var(--ink); }
+.cell.supply.gone { color: var(--ink-faint); }
 
 /* 方向键：地图框自己滚，方向键永远在可视区内 */
 #districtPanel .dpad {
@@ -679,6 +683,8 @@ body.light .cell.here { color: #111111; }
 body.light .cell.walked { color: #a8a8a8; background: rgba(0,0,0,.035); }
 body.light .cell.walked.now { color: #b8862f; background: rgba(184,134,47,.15); }
 body.light .cell.spent { color: #9c9c9c; }
+body.light .cell.supply { color: #333333; }
+body.light .cell.supply.gone { color: #c2c2c2; }
 
 body.light .notification {
 	background: rgba(255,255,255,.97);

@@ -856,6 +856,90 @@
     ok('搜空的地标淡成 spent', cellsAt(spot[0], spot[1]).classList.contains('spent'));
     District.active = false;
 
+    /* ---------- T2 路上的补给点 ---------- */
+    resetState();
+    District.FIGHT_CHANCE = 0;
+    if (!District.panel) District.init();
+    var smap = $SM.get('game.district.map');
+    if (!smap) {
+      smap = District.generateMap();
+      $SM.setM('game.district', {
+        map: smap, mask: District.blankMask(),
+        curPos: [District.HOME_POS[0], District.HOME_POS[1]]
+      });
+    }
+    var seeded = District.seedSupply(smap);
+    eq('撒了 16 个补给点', seeded.length, 16);
+    var allGround = true, inRange = true, noDup = true;
+    for (var s1 = 0; s1 < seeded.length; s1++) {
+      var sd = seeded[s1];
+      if (!District.isGround(smap[sd.x][sd.y])) allGround = false;
+      var man = Math.abs(sd.x - 15) + Math.abs(sd.y - 15);
+      if (man < District.SUPPLY_NEAR || man > District.SUPPLY_FAR) inRange = false;
+      for (var s2 = s1 + 1; s2 < seeded.length; s2++) {
+        if (seeded[s2].x === sd.x && seeded[s2].y === sd.y) noDup = false;
+      }
+    }
+    ok('补给点全落在街面上', allGround);
+    ok('都在离家 3~12 格', inRange);
+    ok('同一格不重复放', noDup);
+
+    // 走到箱子上：整箱进店，箱子记成已开
+    var box = seeded[0];
+    $SM.set('game.district.supply', seeded, true);
+    $SM.set('game.district.mask', District.blankMask(), true);
+    var fromX = box.x > 0 ? box.x - 1 : box.x + 1;
+    $SM.set('game.district.curPos', [fromX, box.y], true);
+    Path.outfit = {};
+    District.active = true;
+    District.health = 10;
+    District.food = 99;
+    District.water = 99;
+    var savedLootChance = District.LOOT_CHANCE;
+    var savedSetpiece = District.SETPIECE;
+    District.LOOT_CHANCE = 0;
+    District.SETPIECE = {};
+    var before = {
+      can: $SM.get('stores.罐头', true), water: $SM.get('stores.净水', true),
+      wood: $SM.get('stores.木板', true), drug: $SM.get('stores.药品', true)
+    };
+    District.move(box.x - fromX, 0);
+    eq('罐头进店', $SM.get('stores.罐头', true), before.can + (box.loot['罐头'] || 0));
+    eq('净水进店', $SM.get('stores.净水', true), before.water + (box.loot['净水'] || 0));
+    eq('木板进店', $SM.get('stores.木板', true), before.wood + (box.loot['木板'] || 0));
+    eq('药品按概率进店', $SM.get('stores.药品', true), before.drug + (box.loot['药品'] || 0));
+    ok('箱子记成已开', $SM.get('game.district.supply')[0].taken === true);
+
+    // 回头再踩一次：不再给东西
+    var afterCan = $SM.get('stores.罐头', true);
+    District.move(fromX - box.x, 0);
+    District.move(box.x - fromX, 0);
+    eq('已开的箱子不会再给', $SM.get('stores.罐头', true), afterCan);
+
+    // 渲染：未开是亮的 +，开过带 gone（先把人挪开，否则那一格画的是 @）
+    $SM.set('game.district.curPos', [fromX, box.y], true);
+    District.reveal(box.x, box.y);
+    District.reveal(seeded[1].x, seeded[1].y);
+    District.render();
+    var cellsAt2 = function (x, y) { return District.mapBox.children[y].children[x]; };
+    eq('已开的补给点仍显示 +', cellsAt2(box.x, box.y).textContent, '+');
+    ok('已开的带 gone 类', cellsAt2(box.x, box.y).classList.contains('gone'));
+    eq('未开的补给点显示 +', cellsAt2(seeded[1].x, seeded[1].y).textContent, '+');
+    ok('未开的带 supply 类', cellsAt2(seeded[1].x, seeded[1].y).classList.contains('supply'));
+
+    District.LOOT_CHANCE = savedLootChance;
+    District.SETPIECE = savedSetpiece;
+    District.active = false;
+
+    // 老存档：有地图没补给点，ensureSupply 补撒一次且只补一次
+    $SM.remove('game.district.supply', true);
+    ok('先确认没有补给点', !$SM.get('game.district.supply'));
+    District.ensureSupply();
+    eq('老档补撒 16 处', ($SM.get('game.district.supply') || []).length, 16);
+    var kept = $SM.get('game.district.supply');
+    District.ensureSupply();
+    eq('补过就不再多撒', $SM.get('game.district.supply').length, kept.length);
+
     /* ---------- U 存档容错 ---------- */
     Engine._store.setItem(Engine.SAVE_KEY, '{"stores":');
     Engine.loadGame();
