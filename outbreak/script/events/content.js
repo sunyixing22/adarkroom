@@ -309,7 +309,7 @@ Events.Encounters = [
 				text: ['一个从楼道里挪出来。', '膝盖不打弯，走得挺稳。'],
 				combat: true,
 				enemy: { name: '行尸', health: 8, damage: 1, delay: 3, chara: '†', infect: 0.25 },
-				loot: { '罐头': { min: 1, max: 3, chance: 0.6 } },
+				loot: { '罐头': { min: 1, max: 4, chance: 0.8 } },
 				nextScene: 'end'
 			}
 		}
@@ -380,7 +380,7 @@ Events.Setpieces = {
 			},
 			floor: {
 				text: ['三楼有一户门是开的。', '鞋架上的鞋摆得很整齐。'],
-				loot: { '罐头': { min: 4, max: 12, chance: 1 }, '净水': { min: 2, max: 6, chance: 0.8 }, '木板': { min: 5, max: 15, chance: 1 } },
+				loot: { '罐头': { min: 7, max: 16, chance: 1 }, '净水': { min: 2, max: 6, chance: 0.8 }, '木板': { min: 5, max: 15, chance: 1 } },
 				buttons: {
 					deeper: {
 						text: '往里走',
@@ -444,7 +444,7 @@ Events.Setpieces = {
 			},
 			aisle: {
 				text: ['零食区被扫空了。米面区还剩一半。', '收银台那边有人在翻东西。'],
-				loot: { '罐头': { min: 10, max: 25, chance: 1 }, '净水': { min: 5, max: 12, chance: 1 }, '木板': { min: 10, max: 20, chance: 0.7 } },
+				loot: { '罐头': { min: 16, max: 34, chance: 1 }, '净水': { min: 5, max: 12, chance: 1 }, '木板': { min: 10, max: 20, chance: 0.7 } },
 				buttons: {
 					check: {
 						text: '看看是谁',

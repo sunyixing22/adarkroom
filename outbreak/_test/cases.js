@@ -445,7 +445,7 @@
     $SM.set('game.shelter.shelves', 0, true);
     $SM.set('stores.罐头', 0, true);
     var realRandom = Math.random;
-    Math.random = function () { return 0.05; };   // 落在 12% 里
+    Math.random = function () { return 0.05; };   // 落在 20% 里
     Shelter.pryPlanks();
     Math.random = realRandom;
     eq('翻废墟能翻出罐头', $SM.get('stores.罐头', true), 1);
@@ -535,6 +535,23 @@
     eq('出门后增速显示 —', rowByName('柴油').querySelector('.sr').textContent, '—');
     eq('Stores.rates 出门返回 null', Stores.rates(), null);
     Engine.activeModule = Shelter;
+
+    /* ---------- R2 罐头来源：一次性地标 + 路边 + 翻废墟 ---------- */
+    eq('路边掉落率 10%', District.LOOT_CHANCE, 0.1);
+    var houseLoot = Events.Setpieces.house.scenes.floor.loot['罐头'];
+    eq('居民楼罐头下限 7', houseLoot.min, 7);
+    eq('居民楼罐头上限 16', houseLoot.max, 16);
+    var storeLoot = Events.Setpieces.store.scenes.aisle.loot['罐头'];
+    eq('超市罐头下限 16', storeLoot.min, 16);
+    eq('超市罐头上限 34', storeLoot.max, 34);
+    var walkerLoot = Events.Encounters[0].scenes.start.loot['罐头'];
+    eq('行尸掉罐头上限 4', walkerLoot.max, 4);
+    eq('行尸掉罐头概率 0.8', walkerLoot.chance, 0.8);
+    eq('翻废墟出罐头 20%', Shelter._RUIN_CAN, 0.2);
+
+    // 全图一次性罐头总量：9 处居民楼 + 4 处超市，按各区间均值估
+    var onceCans = 9 * ((houseLoot.min + houseLoot.max) / 2) + 4 * ((storeLoot.min + storeLoot.max) / 2);
+    ok('一次性罐头总量 ≥ 190（原先约 142）', onceCans >= 190, '实际 ' + onceCans);
 
     /* ---------- S 产线结算与长跑 ---------- */
     resetState();

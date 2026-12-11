@@ -33,6 +33,10 @@ var District = {
 	MOVES_PER_FOOD: 2,
 	FIGHT_CHANCE: 0.22,
 	FIGHT_DELAY: 2,
+	/* 每走一步順手撿到东西的概率，捡到的对半分罐头与木板。
+	   原先 7%：一趟 30 步平均只 2 次、其中 1 次是罐头，走一趟回来
+	   背包几乎没变化，体感就是「什么都没有」。拉到 10%。 */
+	LOOT_CHANCE: 0.10,
 
 	Weapons: {
 		'空手': { verb: '打', type: 'unarmed', damage: 1, cooldown: 2 },
@@ -257,7 +261,7 @@ var District = {
 		if (District.health <= 0) { District.collapse(); return; }
 
 		// 顺路捡点东西
-		if (Math.random() < 0.07) {
+		if (Math.random() < District.LOOT_CHANCE) {
 			var found = Math.random() < 0.5 ? '罐头' : '木板';
 			$SM.add('stores["' + found + '"]', 1, true);
 			Notifications.notify(District, '路边有一个没开封的' + found, true);
