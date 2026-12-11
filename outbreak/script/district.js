@@ -31,6 +31,8 @@ var District = {
 	LIGHT_RADIUS: 2,
 	BASE_HEALTH: 10,
 	MOVES_PER_FOOD: 2,
+	/* 一罐罐头不煮，直接开罐吃：顶一步。热食一份（两罐两水煮出来）顶两步 */
+	CAN_MOVES: 1,
 	FIGHT_CHANCE: 0.22,
 	FIGHT_DELAY: 2,
 	/* 每走一步順手撿到东西的概率，捡到的对半分罐头与木板。
@@ -218,7 +220,8 @@ var District = {
 	startTrip: function () {
 		District.active = true;
 		District.health = Events.maxHp ? Events.maxHp() : District.BASE_HEALTH;
-		District.food = (Path.outfit['热食'] || 0) * District.MOVES_PER_FOOD;
+		District.food = (Path.outfit['热食'] || 0) * District.MOVES_PER_FOOD +
+			(Path.outfit['罐头'] || 0) * District.CAN_MOVES;
 		District.water = Loadout.getWater();
 		District.steps = 0;
 		District.sinceFight = 99;

@@ -433,19 +433,19 @@
     eq('货架拆光为 0', $SM.get('game.shelter.shelves', true), 0);
     Shelter.update();
     eq('拆光后按钮改名翻废墟', Shelter.plankBtn.querySelector('.label').textContent, '翻废墟');
-    eq('翻废墟冷却 6 秒', Shelter.plankBtn._cooldown, 6);
+    eq('翻废墟冷却 5 秒', Shelter.plankBtn._cooldown, 5);
     Shelter.pryPlanks();
-    eq('翻废墟一次 3 块', $SM.get('stores.木板', true), 13);
+    eq('翻废墟一次 4 块', $SM.get('stores.木板', true), 14);
     $SM.set('game.buildings["手推车"]', 1, true);
     Shelter.pryPlanks();
-    eq('有推车翻废墟 4 块', $SM.get('stores.木板', true), 17);
+    eq('有推车翻废墟 5 块', $SM.get('stores.木板', true), 19);
 
     /* 断粮自救：翻空屋能翻出罐头（固定随机数，保证可复现） */
     resetState();
     $SM.set('game.shelter.shelves', 0, true);
     $SM.set('stores.罐头', 0, true);
     var realRandom = Math.random;
-    Math.random = function () { return 0.05; };   // 落在 20% 里
+    Math.random = function () { return 0.05; };   // 落在 35% 里
     Shelter.pryPlanks();
     Math.random = realRandom;
     eq('翻废墟能翻出罐头', $SM.get('stores.罐头', true), 1);
@@ -547,11 +547,46 @@
     var walkerLoot = Events.Encounters[0].scenes.start.loot['罐头'];
     eq('行尸掉罐头上限 4', walkerLoot.max, 4);
     eq('行尸掉罐头概率 0.8', walkerLoot.chance, 0.8);
-    eq('翻废墟出罐头 20%', Shelter._RUIN_CAN, 0.2);
+    eq('翻废墟出罐头 35%', Shelter._RUIN_CAN, 0.35);
 
     // 全图一次性罐头总量：9 处居民楼 + 4 处超市，按各区间均值估
     var onceCans = 9 * ((houseLoot.min + houseLoot.max) / 2) + 4 * ((storeLoot.min + storeLoot.max) / 2);
     ok('一次性罐头总量 ≥ 190（原先约 142）', onceCans >= 190, '实际 ' + onceCans);
+
+    /* ---------- R3 罐头可以当干粮：没有厨房也能出门 ---------- */
+    resetState();
+    $SM.set('stores.热食', 0, true);
+    $SM.set('stores.罐头', 6, true);
+    $SM.set('features.location.loadout', true, true);
+    if (!Loadout.panel) Loadout.init();
+    Loadout.loadOutfit();
+    ok('罐头进了整备清单', Loadout.SUPPLIES.indexOf('罐头') >= 0);
+    Loadout.change('罐头', 3);
+    eq('整备能登记 3 罐', $SM.get('outfit["罐头"]', true), 3);
+    Loadout.update();
+    ok('一份热食都没有也能出门', !Loadout.departBtn.classList.contains('disabled'));
+    ok('整备行读出罐头份数', /干粮 3 罐（够走 3 步）/.test(Loadout.bagLine.textContent), Loadout.bagLine.textContent);
+
+    $SM.set('features.location.district', true, true);
+    if (!District.panel) District.init();
+    if (!$SM.get('game.district.map')) {
+      $SM.setM('game.district', {
+        map: District.generateMap(),
+        mask: District.blankMask(),
+        curPos: [District.HOME_POS[0], District.HOME_POS[1]]
+      });
+    }
+    // 罐头既然能当干粮，打起来也得能开一罐
+    Path.outfit = { '罐头': 2 };
+    Events.renderAttackButtons({});
+    var atkTexts = Array.prototype.map.call(document.querySelectorAll('#buttons .button'),
+      function (b) { return b.textContent; });
+    ok('带了罐头就有「开一罐」', atkTexts.indexOf('开一罐') >= 0, atkTexts.join('/'));
+
+    Path.outfit = { '热食': 1, '罐头': 3 };
+    District.startTrip();
+    eq('干粮 = 1 份热食 2 步 + 3 罐 3 步', District.food, 5);
+    District.active = false;
 
     /* ---------- S 产线结算与长跑 ---------- */
     resetState();

@@ -316,6 +316,19 @@ var Events = {
 				}
 			}));
 		}
+		// 罐头也能带出门当干粮，那打起来就该能开一罐：生的，回得比热食少
+		if ((Path.outfit['罐头'] || 0) > 0) {
+			wrap.appendChild(Button.Button({
+				text: '开一罐', cooldown: 5,
+				click: function () {
+					$SM.add('outfit["罐头"]', -1);
+					var heal = 3;
+					Events.fight.hp = Math.min(Events.maxHp(), Events.fight.hp + heal);
+					Events.refreshHp();
+					Events.floatText('+' + heal, true);
+				}
+			}));
+		}
 		// 清创：被咬了就地处理，别等到回店
 		if ($SM.bites() > 0 && ($SM.get('stores.药品', true) > 0 || (Path.outfit['药品'] || 0) > 0)) {
 			var tb = Button.Button({

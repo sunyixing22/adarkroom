@@ -11,7 +11,7 @@ var Loadout = {
 	BASE_BAG: 10,
 	BASE_WATER: 10,
 
-	SUPPLIES: ['热食', '药品', '子弹', '木棍', '棒球棍', '撬棍', '消防斧', '手枪', '霰弹枪'],
+	SUPPLIES: ['热食', '罐头', '药品', '子弹', '木棍', '棒球棍', '撬棍', '消防斧', '手枪', '霰弹枪'],
 
 	outfit: {},
 	rows: {},
@@ -93,10 +93,16 @@ var Loadout = {
 
 		var cap = Loadout.getCapacity();
 		var meals = Loadout.outfit['热食'] || 0;
+		var cans = Loadout.outfit['罐头'] || 0;
 		var perFood = (typeof District !== 'undefined' && District.MOVES_PER_FOOD) ? District.MOVES_PER_FOOD : 2;
+		var perCan = (typeof District !== 'undefined' && District.CAN_MOVES) ? District.CAN_MOVES : 1;
+		var steps = meals * perFood + cans * perCan;
+		var foodTxt = meals > 0 ? meals + ' 份' : '';
+		if (cans > 0) foodTxt += (foodTxt ? ' + ' : '') + cans + ' 罐';
+		if (!foodTxt) foodTxt = '0 份';
 		this.bagLine.textContent = '负重 ' + Loadout.used() + ' / ' + cap +
 			'　·　水 ' + Loadout.getWater() +
-			'　·　干粮 ' + meals + ' 份（够走 ' + (meals * perFood) + ' 步）';
+			'　·　干粮 ' + foodTxt + '（够走 ' + steps + ' 步）';
 
 		clear(this.list);
 		Loadout.rows = {};
@@ -129,7 +135,9 @@ var Loadout = {
 			this.list.appendChild(el('div', 'row dim', '店里什么都拿不出来'));
 		}
 
-		Button.setDisabled(this.departBtn, (Loadout.outfit['热食'] || 0) < 1);
+		// 罐头也能直接带上路：一罐顶一步，热食一份顶两步。没厨房的人
+		// 靠翻废墟捡到的罐头就能出门，不至于卡死在「先建厨房」这一步上
+		Button.setDisabled(this.departBtn, (Loadout.outfit['热食'] || 0) + (Loadout.outfit['罐头'] || 0) < 1);
 	},
 
 	change: function (key, delta) {
@@ -153,7 +161,7 @@ var Loadout = {
 			Engine.travelTo(District);
 			return;
 		}
-		if ((Loadout.outfit['热食'] || 0) < 1) {
+		if ((Loadout.outfit['热食'] || 0) + (Loadout.outfit['罐头'] || 0) < 1) {
 			Notifications.notify(null, '不带吃的，走不出两条街', true);
 			return;
 		}
