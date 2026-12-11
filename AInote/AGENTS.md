@@ -163,7 +163,7 @@ outbreak/             换皮改作《便利店》，自成一套，不改动原�
 验证 outbreak 跑三个命令，别的不用：
 
 ```bash
-node outbreak/_test/smoke.js     # 133 条断言（1280×880），改状态层/UI 后必跑
+node outbreak/_test/smoke.js     # 137 条断言（1280×880），改状态层/UI 后必跑
 node outbreak/_test/mobile.js    # 19 条窄屏断言（390/360/844/1280 四种视口）
 node outbreak/_test/shot.js      # 截图到 outbreak/_test/shots/（已 gitignore）
 ```

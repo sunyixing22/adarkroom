@@ -92,7 +92,11 @@ var Loadout = {
 		Loadout.loadOutfit();
 
 		var cap = Loadout.getCapacity();
-		this.bagLine.textContent = '负重 ' + Loadout.used() + ' / ' + cap + '　·　水 ' + Loadout.getWater();
+		var meals = Loadout.outfit['热食'] || 0;
+		var perFood = (typeof District !== 'undefined' && District.MOVES_PER_FOOD) ? District.MOVES_PER_FOOD : 2;
+		this.bagLine.textContent = '负重 ' + Loadout.used() + ' / ' + cap +
+			'　·　水 ' + Loadout.getWater() +
+			'　·　干粮 ' + meals + ' 份（够走 ' + (meals * perFood) + ' 步）';
 
 		clear(this.list);
 		Loadout.rows = {};

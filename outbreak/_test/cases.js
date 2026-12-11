@@ -181,6 +181,15 @@
     ok('负重不超过上限', Loadout.used() <= Loadout.getCapacity(), 'used=' + Loadout.used() + ' cap=' + Loadout.getCapacity());
     ok('负重确实变多了', Loadout.used() >= usedBefore);
 
+    /* 开局干粮：第一趟必须白送，否则「出门要干粮 → 干粮要罐头 → 罐头只能出门」死循环 */
+    resetState();
+    ok('开局白送干粮', $SM.get('stores.热食', true) >= 4, 'actual=' + $SM.get('stores.热食', true));
+    eq('开局干粮够走到最近的店', Shelter._START_MEALS, 4);
+    Loadout.clearOutfit();
+    Loadout.change('热食', 2);
+    ok('整备页写出干粮能走几步', /够走 4 步/.test(Loadout.bagLine.textContent), Loadout.bagLine.textContent);
+    Loadout.clearOutfit();
+
     /* ---------- G 地图 ---------- */
     resetState();
     $SM.add('stores.热食', 20, true);
@@ -430,6 +439,17 @@
     $SM.set('game.buildings["手推车"]', 1, true);
     Shelter.pryPlanks();
     eq('有推车翻废墟 4 块', $SM.get('stores.木板', true), 17);
+
+    /* 断粮自救：翻空屋能翻出罐头（固定随机数，保证可复现） */
+    resetState();
+    $SM.set('game.shelter.shelves', 0, true);
+    $SM.set('stores.罐头', 0, true);
+    var realRandom = Math.random;
+    Math.random = function () { return 0.05; };   // 落在 12% 里
+    Shelter.pryPlanks();
+    Math.random = realRandom;
+    eq('翻废墟能翻出罐头', $SM.get('stores.罐头', true), 1);
+    resetState();
     resetState();
     eq('旧档没有货架字段默认 6 个', Shelter.shelvesLeft(), 6);
 

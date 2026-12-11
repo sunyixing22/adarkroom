@@ -22,6 +22,11 @@ var Shelter = {
 	/* 货架拆光之后只能出门翻空屋：这趟有限，街区是无限的 */
 	_RUIN_PLANKS: 3,
 	_RUIN_COOLDOWN: 6,
+	/* 出门要干粮，干粮要厨师，厨师要罐头，而罐头只能出门拿 —— 第一趟必须白送，
+	   否则整局死在「出不去 → 拿不到罐头 → 做不出干粮」这个环里 */
+	_START_MEALS: 4,
+	/* 翻空屋偶尔能翻到罐头：断粮时的唯一自救路径，按次给，不按产量给 */
+	_RUIN_CAN: 0.12,
 
 	rows: {},
 
@@ -146,10 +151,18 @@ var Shelter = {
 
 	init: function () {
 		var first = $SM.get('features.location.shelter') === undefined;
+		// 旧档救济：早先的版本没有开局干粮，存档里又没出门过的人会被卡死在店里
+		var starved = !first &&
+			$SM.get('stores.热食', true) <= 0 &&
+			$SM.get('stores.罐头', true) <= 0 &&
+			!$SM.get('features.location.district');
 		if (first) {
 			$SM.set('features.location.shelter', true, true);
 			$SM.set('stores.柴油', 3, true);
+			$SM.set('stores.热食', Shelter._START_MEALS, true);
 			$SM.set('game.shelter.shelves', Shelter._SHELF_COUNT, true);
+		} else if (starved) {
+			$SM.set('stores.热食', Shelter._START_MEALS, true);
 		}
 
 		this.tab = Header.addLocation('便利店', 'shelter', Shelter);
@@ -163,6 +176,13 @@ var Shelter = {
 		if (first) {
 			setTimeout(function () {
 				Notifications.notify(null, '发电机还有小半箱油。应急灯是灭的', true);
+			}, 900);
+			setTimeout(function () {
+				Notifications.notify(null, '冰柜里还剩四盒热的。够走一趟，回不来就得靠罐头了', true);
+			}, 2600);
+		} else if (starved) {
+			setTimeout(function () {
+				Notifications.notify(null, '冰柜底下翻出几盒热的。小心点用', true);
 			}, 900);
 		}
 
@@ -459,7 +479,11 @@ var Shelter = {
 		} else {
 			var n = Shelter._RUIN_PLANKS + ($SM.get('game.buildings["手推车"]', true) > 0 ? 1 : 0);
 			$SM.add('stores.木板', n);
-			if (Math.random() < 0.12) {
+			// 断粮时唯一的自救：翻空屋的橱柜，偶尔能翻出罐头
+			if (Math.random() < Shelter._RUIN_CAN) {
+				$SM.add('stores.罐头', 1);
+				Notifications.notify(Shelter, '空屋的橱柜里还有一罐。过期了，但能吃', true);
+			} else if (Math.random() < 0.12) {
 				Notifications.notify(Shelter, '隔壁书店的门框松了，一撬就下来', true);
 			}
 		}
@@ -557,7 +581,7 @@ var Shelter = {
 			var can = $SM.get('stores.罐头', true);
 			if (can > 0) {
 				$SM.add('stores.罐头', -1, true);
-				Notifications.notify(null, '货架上少了两个罐头', true);
+				Notifications.notify(null, '货架上少了一个罐头', true);
 			}
 		}
 	},
