@@ -19,7 +19,11 @@ var Yard = {
 		 */
 		'拾荒者': {
 			delay: 10, stores: { '木板': 3 }, auto: true,
-			hint: '拆周边空屋，余下的人都在干这个'
+			// 拆空屋时顺手翻橱柜：每人每拍 22% 翻到一罐。
+			// 5 个人合起来约 6.6 罐/分，仍远低于一个厨师的 24 罐/分，
+			// 所以它补的是「在家也有个罐头来源」，不是替代出门搜刮。
+			bonus: { key: '罐头', chance: 0.22, amount: 1 },
+			hint: '拆空屋，顺手翻橱柜'
 		},
 		/*
 		 * 铁皮是唯一没有自动来源的材料：全靠跑五金店（地图 9 处，一次性），
@@ -216,13 +220,23 @@ var Yard = {
 		for (var key in Yard.WORKERS) {
 			var def = Yard.WORKERS[key];
 			var n = def.auto ? gatherers : $SM.get('game.workers["' + key + '"]', true);
+			var bonusKey = 'income["' + key + '·额外"]';
 			if (n <= 0 || !Yard.isOpen(def)) {
 				$SM.remove('income["' + key + '"]', true);
+				if (def.bonus) $SM.remove(bonusKey, true);
 				continue;
 			}
 			var stores = {};
 			for (var s in def.stores) stores[s] = def.stores[s] * n;
 			$SM.setIncome(key, { delay: def.delay, stores: stores });
+
+			// 副产物：n 个人各自按 chance 翻一次，合起来至少中一次的概率
+			if (def.bonus) {
+				var hit = 1 - Math.pow(1 - def.bonus.chance, n);
+				var extra = {};
+				extra[def.bonus.key] = def.bonus.amount;
+				$SM.setIncome(key + '·额外', { delay: def.delay, chance: hit, stores: extra });
+			}
 		}
 	},
 

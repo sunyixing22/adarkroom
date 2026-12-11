@@ -151,6 +151,9 @@ var StateManager = {
 					for (var k in cost) {
 						if ($SM.get('stores["' + k + '"]', true) + cost[k] < 0) { ok = false; break; }
 					}
+					// chance 缺省就是每拍必给；带 chance 的产线（顺手翻橱柜这类）
+					// 按概率结算，不命中就当作这一拍没翻到，产出仍是整数
+					if (typeof inc.chance === 'number' && Math.random() >= inc.chance) ok = false;
 					if (ok) $SM.addM('stores', cost, true);
 					changed = true;
 					if (typeof inc.delay === 'number') inc.timeLeft = inc.delay;

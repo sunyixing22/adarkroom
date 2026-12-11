@@ -56,9 +56,11 @@ var Stores = {
 		for (var source in income) {
 			var inc = income[source];
 			if (!inc || !inc.stores || !(inc.delay > 0)) continue;
+			// 带 chance 的产线按期望折算：22% 每拍一罐 = 每分钟 1.32 罐
+			var w = typeof inc.chance === 'number' ? inc.chance : 1;
 			for (var k in inc.stores) {
 				if (typeof inc.stores[k] !== 'number') continue;
-				out[k] = (out[k] || 0) + inc.stores[k] * 60 / inc.delay;
+				out[k] = (out[k] || 0) + inc.stores[k] * w * 60 / inc.delay;
 			}
 		}
 		return out;

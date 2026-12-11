@@ -510,6 +510,10 @@
     var rt = Stores.rates();
     eq('拾荒者两人 36 板/分', Math.round(rt['木板']), 36);
     eq('抽油工 2.4 桶/分', Math.round(rt['柴油'] * 10) / 10, 2.4);
+    var bonusInc = $SM.get('income["拾荒者·额外"]', true);
+    ok('拾荒者有翻橱柜的副产线', !!bonusInc);
+    ok('两个人合起来约 39% 翻到', !!bonusInc && Math.abs(bonusInc.chance - (1 - Math.pow(0.78, 2))) < 1e-9);
+    eq('副产线给的是整罐', bonusInc && bonusInc.stores['罐头'], 1);
     Stores.update();
     var woodRateTxt = rowByName('木板') ? rowByName('木板').querySelector('.sr').textContent : null;
     eq('木板行显示 +36/分', woodRateTxt, '+36/分');
@@ -522,7 +526,9 @@
     Stores.update();
     ok('罐头归零仍在侧栏', !!rowByName('罐头'));
     eq('罐头归零显示 0', rowByName('罐头').querySelector('.sv').textContent, '0');
-    ok('没有厨师时罐头行也在（不再靠增速吊着）', rowByName('罐头').querySelector('.sr').textContent === '');
+    ok('没有厨师时罐头行也在（库存与产线分开判）', !!rowByName('罐头'));
+    eq('拾荒者顺手翻橱柜 +2.3/分', rowByName('罐头').querySelector('.sr').textContent, '+2.3/分');
+    ok('拾荒者副产线标 up', rowByName('罐头').querySelector('.sr').classList.contains('up'));
     ok('净水归零仍在侧栏', !!rowByName('净水'));
     ok('热食归零仍在侧栏', !!rowByName('热食'));
 
@@ -533,6 +539,7 @@
     $SM.set('stores.净水', 5, true);
     $SM.set('stores.热食', 0, true);
     $SM.set('game.workers["厨师"]', 1, true);
+    $SM.set('game.population', 2, true);   // 拾荒者只剩 0 人，才看得清厨师的净支出
     Yard.updateIncome();   // 不手动 Stores.update：靠 income 变更订阅自己重画
     eq('厨师开工后罐头 -24/分', rowByName('罐头').querySelector('.sr').textContent, '-24/分');
     eq('热食 +12/分', rowByName('热食').querySelector('.sr').textContent, '+12/分');
