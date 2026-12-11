@@ -486,6 +486,56 @@
     }
     eq('木板半块显示一位小数', woodRow ? woodRow.querySelector('.sv').textContent : null, '12.5');
 
+    /* ---------- R 物资增速：侧栏按 income 汇总出每分钟净增减 ---------- */
+    resetState();
+    Engine.activeModule = Shelter;
+    $SM.set('game.population', 3, true);
+    $SM.set('game.workers["抽油工"]', 0, true);
+    $SM.set('game.workers["拾铁人"]', 0, true);
+    $SM.set('game.workers["厨师"]', 0, true);
+    $SM.set('game.workers["打水工"]', 0, true);
+    Yard.update();
+    Yard.assign('抽油工', 1);   // 3 人：2 个拾荒 + 1 个抽油
+    Yard.updateIncome();
+
+    var rowByName = function (name) {
+      var list = document.querySelectorAll('#storesContainer .storeRow');
+      for (var i = 0; i < list.length; i++) {
+        var k = list[i].querySelector('.sk');
+        if (k && k.textContent === name) return list[i];
+      }
+      return null;
+    };
+
+    var rt = Stores.rates();
+    eq('拾荒者两人 36 板/分', Math.round(rt['木板']), 36);
+    eq('抽油工 2.4 桶/分', Math.round(rt['柴油'] * 10) / 10, 2.4);
+    Stores.update();
+    var woodRateTxt = rowByName('木板') ? rowByName('木板').querySelector('.sr').textContent : null;
+    eq('木板行显示 +36/分', woodRateTxt, '+36/分');
+    eq('柴油行显示 +2.4/分', rowByName('柴油').querySelector('.sr').textContent, '+2.4/分');
+    ok('正增长标 up', rowByName('木板').querySelector('.sr').classList.contains('up'));
+
+    // 厨师开火：罐头/净水是净支出的，要能一眼看出在漏
+    $SM.set('game.buildings["厨房"]', 1, true);
+    $SM.set('stores.罐头', 5, true);
+    $SM.set('stores.净水', 5, true);
+    $SM.set('stores.热食', 0, true);
+    $SM.set('game.workers["厨师"]', 1, true);
+    Yard.updateIncome();   // 不手动 Stores.update：靠 income 变更订阅自己重画
+    eq('厨师开工后罐头 -24/分', rowByName('罐头').querySelector('.sr').textContent, '-24/分');
+    eq('热食 +12/分', rowByName('热食').querySelector('.sr').textContent, '+12/分');
+    ok('净支出标 down', rowByName('罐头').querySelector('.sr').classList.contains('down'));
+    eq('热食从 0 起也显示（有产出就该入列）', !!rowByName('热食'), true);
+
+    // 出门：income 不结算，增速一律显示「—」，别骗人
+    // （用常驻的柴油行看——库存 0 且不产出的项本来就整行不显示）
+    Engine.activeModule = District;
+    Stores.update();
+    eq('出门后增速显示 —', rowByName('柴油').querySelector('.sr').textContent, '—');
+    eq('Stores.rates 出门返回 null', Stores.rates(), null);
+    Engine.activeModule = Shelter;
+
     /* ---------- S 产线结算与长跑 ---------- */
     resetState();
     Engine.activeModule = Shelter;

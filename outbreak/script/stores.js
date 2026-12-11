@@ -22,14 +22,64 @@ var Stores = {
 		this.box.id = 'storesContainer';
 		$('#wrapper').appendChild(this.box);
 		$.Dispatch('stateUpdate').subscribe(function (e) {
-			if (e.category === 'stores' || e.category === 'game' || e.category === 'character' || e.category === 'all') Stores.update();
+			// income 一变更就得重画：分工人数一动，增速那一列跟着变
+			if (e.category === 'stores' || e.category === 'game' || e.category === 'character' ||
+				e.category === 'income' || e.category === 'all') Stores.update();
 		});
 		Stores.update();
 	},
 
-	_row: function (box, key, value) {
+	/*
+	 * 每种物资的净增速（每分钟）。
+	 *
+	 * 只从 income 队列里汇总，不另算一份表：谁要加新产线，setIncome 之后
+	 * 侧栏自己就有了。收入队列里的 stores 已经是「人数 × 单人产量」，
+	 * 这里只做 delay → 每分钟的换算。
+	 *
+	 * 出门时 collectIncome 整体停摆（state.js 里 !== District 才结算），
+	 * 这时返回 null，界面上写「—」，免得人在外面跑着以为后院还在攒。
+	 */
+	rates: function () {
+		if (typeof District !== 'undefined' && Engine.activeModule === District) return null;
+		var income = $SM.get('income');
+		var out = {};
+		if (!income || typeof income !== 'object') return out;
+		for (var source in income) {
+			var inc = income[source];
+			if (!inc || !inc.stores || !(inc.delay > 0)) continue;
+			for (var k in inc.stores) {
+				if (typeof inc.stores[k] !== 'number') continue;
+				out[k] = (out[k] || 0) + inc.stores[k] * 60 / inc.delay;
+			}
+		}
+		return out;
+	},
+
+	// 每分钟 18 写成「18」，2.4 写成「2.4」，0.06 写成「0.1」；太小的不显示
+	fmtRate: function (v) {
+		var a = Math.abs(v);
+		var n = a >= 10 ? Math.round(a) : Math.round(a * 10) / 10;
+		return n > 0 ? String(n) : '';
+	},
+
+	_row: function (box, key, value, rate) {
 		var row = el('div', 'storeRow');
 		row.appendChild(el('span', 'sk', key));
+
+		var r = el('span', 'sr');
+		if (rate === null) {
+			r.textContent = '—';
+			r.classList.add('stop');
+		} else if (typeof rate === 'number') {
+			var t = Stores.fmtRate(rate);
+			if (t) {
+				// 用 ASCII 的 -，中文减号在这套宋体里比数字高半个头，行会晃
+				r.textContent = (rate > 0 ? '+' : '-') + t + '/分';
+				r.classList.add(rate > 0 ? 'up' : 'down');
+			}
+		}
+		row.appendChild(r);
+
 		row.appendChild(el('span', 'sv', num(value)));
 		box.appendChild(row);
 	},
@@ -38,6 +88,8 @@ var Stores = {
 		var box = Stores.box;
 		if (!box) return;
 		clear(box);
+
+		var rates = Stores.rates();
 
 		// 顶部状态单独成块：手机上资源栏会整体移到正文上方，
 		// 这一块和下面的分组要能各自排版（见 main.css 的窄屏规则）
@@ -70,14 +122,21 @@ var Stores = {
 			var group = Stores.GROUPS[g];
 			var items = [];
 			for (var i = 0; i < group.items.length; i++) {
-				var v = $SM.get('stores["' + group.items[i] + '"]', true);
-				if (v > 0 || Stores.ALWAYS.indexOf(group.items[i]) >= 0) items.push({ k: group.items[i], v: v });
+				var key = group.items[i];
+				var v = $SM.get('stores["' + key + '"]', true);
+				// rates 为 null = 出门在外，产线停摆；0 / 缺项 = 这项没有自动收支
+				var rate = rates ? (rates[key] || 0) : null;
+				// 正在被产线增减的项即使归零也留一行：热食刚做完一盘时
+				// 库存是 0，但 +12/分 才是玩家要看的那个数
+				if (v > 0 || (rate !== null && rate !== 0) || Stores.ALWAYS.indexOf(key) >= 0) {
+					items.push({ k: key, v: v, r: rate });
+				}
 			}
 			if (!items.length) continue;
 
 			var wrap = el('div', 'storeGroup');
 			wrap.appendChild(el('div', 'groupTitle', group.title));
-			for (var j = 0; j < items.length; j++) Stores._row(wrap, items[j].k, items[j].v);
+			for (var j = 0; j < items.length; j++) Stores._row(wrap, items[j].k, items[j].v, items[j].r);
 			box.appendChild(wrap);
 			any = true;
 		}
