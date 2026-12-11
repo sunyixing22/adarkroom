@@ -144,7 +144,11 @@ var Loadout = {
 		var cur = Loadout.outfit[key] || 0;
 		var have = $SM.get('stores["' + key + '"]', true);
 		if (delta > 0) {
-			if (cur + delta > have) return;
+			// 原来这里是静默 return，点「＋」没反应会让人以为是卡了
+			if (cur + delta > have) {
+				Notifications.notify(null, have > 0 ? '店里只有 ' + num(have) : '店里没有', true);
+				return;
+			}
 			if (Loadout.used() + delta > Loadout.getCapacity()) {
 				Notifications.notify(null, '背不动了', true);
 				return;

@@ -128,24 +128,26 @@ var Shelter = {
 			cost: function () { return { '铁皮': 40, '木板': 20 }; }
 		},
 
-		/* --- 近战武器 --- */
+		/* --- 近战武器 ---
+		   每样能备 3 件。武器本身不磨损，多留两件是留给「躺街」的：
+		   collapse 只还背包的一半（`floor(n/2)`），带一件就一件不剩。 */
 		'木棍': {
-			name: '木棍', type: 'weapon', max: 1,
+			name: '木棍', type: 'weapon', max: 3,
 			build: '拆下来的货架横杆，一头缠了胶带。',
 			cost: function () { return { '木板': 5 }; }
 		},
 		'棒球棍': {
-			name: '棒球棍', type: 'weapon', max: 1,
+			name: '棒球棍', type: 'weapon', max: 3,
 			build: '铝制的，轻。挥起来不费劲。',
 			cost: function () { return { '木板': 10, '铁皮': 5 }; }
 		},
 		'撬棍': {
-			name: '撬棍', type: 'weapon', max: 1,
+			name: '撬棍', type: 'weapon', max: 3,
 			build: '一米二，一头弯。撬门也好用。',
 			cost: function () { return { '铁皮': 15 }; }
 		},
 		'消防斧': {
-			name: '消防斧', type: 'weapon', max: 1,
+			name: '消防斧', type: 'weapon', max: 3,
 			build: '斧刃磨过。沉，但一下能解决问题。',
 			cost: function () { return { '铁皮': 25, '木板': 10 }; }
 		}
@@ -517,6 +519,10 @@ var Shelter = {
 		if (def.type === 'building') {
 			var cur = $SM.get('game.buildings["' + key + '"]', true);
 			if ((def.max || 1) <= cur) return;
+		} else {
+			// 零碎与兵器也有上限：按钮变「满」之后别还能绕过界面接着塞
+			var curHave = $SM.get('stores["' + key + '"]', true);
+			if ((def.max || 1) <= curHave) return;
 		}
 		$SM.addM('stores', Events.negate(c));
 

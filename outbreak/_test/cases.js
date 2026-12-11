@@ -79,6 +79,21 @@
     Shelter.craft('工作台', Shelter.Craftables['工作台']);
     eq('工作台建成', $SM.get('game.buildings["工作台"]', true), 1);
 
+    /* 武器能备 3 件：躺街只还一半，带一件等于全丢 */
+    var woodBefore = $SM.get('stores.木板', true);
+    Shelter.craft('木棍', Shelter.Craftables['木棍']);
+    Shelter.craft('木棍', Shelter.Craftables['木棍']);
+    eq('木棍能备两件', $SM.get('stores.木棍', true), 2);
+    eq('武器上限 3 件', Shelter.Craftables['木棍'].max, 3);
+    eq('面板显示 2/3', Shelter.rows['木棍'].val.textContent, '2/3');
+    Shelter.craft('木棍', Shelter.Craftables['木棍']);
+    eq('做满三件', $SM.get('stores.木棍', true), 3);
+    var woodAtThree = $SM.get('stores.木板', true);
+    Shelter.craft('木棍', Shelter.Craftables['木棍']);
+    eq('第四件做不出来', $SM.get('stores.木棍', true), 3);
+    eq('做满后不扣料', $SM.get('stores.木板', true), woodAtThree);
+    ok('做满后三件共扣 15 木板', woodBefore - woodAtThree === 15);
+
     /* ---------- E 分工（回归：闭包共享 key 会点错工种） ---------- */
     $SM.set('game.population', 4, true);
     $SM.set('game.workers["技工"]', 0, true);
