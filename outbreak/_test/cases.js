@@ -332,6 +332,40 @@
     eq('吃掉的罐头不退还', $SM.get('stores.罐头', true), 0);
     eq('吃掉的药品不退还', $SM.get('stores.药品', true), 0);
     Events.eventStack.length = 0;
+    var junk = document.querySelectorAll('#event');
+    for (var ji = 0; ji < junk.length; ji++) junk[ji].parentNode.removeChild(junk[ji]);
+
+    /* ---------- H3 倒地 → 醒来 → 推门：必须真能退出来 ---------- */
+    resetState();
+    if (!District.panel) District.init();
+    Path.outfit = { '热食': 1 };
+    District.active = true;
+    District.health = 0;
+
+    Events.startEvent({ title: '眼前一黑', scenes: { start: {
+      text: ['地面很凉。'], buttons: { ok: { text: '睁开眼', nextScene: 'end' } } } } });
+    var deadEv = Events.activeEvent();
+    Events.endEvent();        // 「睁开眼」：面板进淡出，220ms 后才从 DOM 摘掉
+    District.collapse();      // 紧接着开「醒来」——旧面板此刻还挂在文档里
+
+    var wakeEv = Events.activeEvent();
+    ok('醒来是新事件', !!wakeEv && wakeEv.title === '醒来');
+    ok('醒来文字写进了自己的面板',
+      !!wakeEv && /醒过来/.test(wakeEv._panel.querySelector('.description').textContent),
+      wakeEv && wakeEv._panel.querySelector('.description').textContent);
+    ok('淡出中的旧面板已被摘掉', !deadEv._panel.parentNode);
+    eq('文档里只剩醒来这一个面板', document.querySelectorAll('#event').length, 1);
+    eq('第一个 #description 就是醒来的正文',
+      document.getElementById('description').textContent.slice(0, 3), '醒过来');
+
+    var pushBtn = wakeEv && Array.prototype.filter.call(
+      wakeEv._panel.querySelectorAll('.button'),
+      function (b) { return b.textContent.indexOf('推门') >= 0; })[0];
+    ok('醒来面板里有「推门」', !!pushBtn);
+    if (pushBtn) pushBtn.click();
+    eq('推门后事件栈清空', Events.eventStack.length, 0);
+    eq('推门后回到便利店', Engine.activeModule, Shelter);
+    eq('推门后键盘解锁', Engine.keyLock, false);
 
     /* ---------- I 伤口与感染 ---------- */
     resetState();

@@ -68,8 +68,25 @@ var Events = {
 		return Events.eventStack.length ? Events.eventStack[0] : null;
 	},
 
+	/* 当前事件面板内的元素。
+	   `endEvent` 只是把面板置为淡出，220ms 后才从 DOM 摘掉；这期间文档里
+	   有两份同名 `#description` / `#buttons`。用全局选择器会命中正要消失的
+	   那一份——「倒地 → 醒来」就是这样把文字和按钮写进旧框、新框空着，
+	   玩家面前只剩一块空白面板，键盘还被 keyLock 锁住，彻底卡死。 */
+	stage: function (sel) {
+		var ev = Events.activeEvent();
+		var root = (ev && ev._panel && ev._panel.parentNode) ? ev._panel : document;
+		return root.querySelector(sel);
+	},
+
 	startEvent: function (event, opts) {
 		if (!event) return;
+		// 上一个面板可能还在 220ms 的淡出窗口里。先摘掉：同名 id 会串台，
+		// 两个框叠在一起也难看。`endEvent` 的延时移除对已摘除节点是空操作。
+		var stale = document.querySelectorAll('#event');
+		for (var si = 0; si < stale.length; si++) {
+			if (stale[si].parentNode) stale[si].parentNode.removeChild(stale[si]);
+		}
 		Engine.keyLock = true;
 		Events.eventStack.unshift(event);
 
@@ -104,8 +121,8 @@ var Events = {
 		if (scene.notification) Notifications.notify(null, scene.notification, true);
 		if (scene.reward) $SM.addM('stores', scene.reward);
 
-		var desc = $('#description');
-		var btns = $('#buttons');
+		var desc = Events.stage('#description');
+		var btns = Events.stage('#buttons');
 		clear(desc); clear(btns);
 
 		if (scene.combat) {
@@ -116,14 +133,14 @@ var Events = {
 	},
 
 	startStory: function (scene, ev) {
-		var desc = $('#description');
+		var desc = Events.stage('#description');
 		var lines = scene.text || [];
 		for (var i = 0; i < lines.length; i++) {
 			desc.appendChild(el('p', 'line', lines[i]));
 		}
 		if (scene.loot) Events.giveLoot(scene.loot, desc);
 
-		var btns = $('#buttons');
+		var btns = Events.stage('#buttons');
 		var defs = scene.buttons || {};
 		var shown = 0;
 		for (var key in defs) {
@@ -219,8 +236,8 @@ var Events = {
 	/* ---------- 战斗 ---------- */
 
 	startCombat: function (scene, ev) {
-		var desc = $('#description');
-		var btns = $('#buttons');
+		var desc = Events.stage('#description');
+		var btns = Events.stage('#buttons');
 
 		var enemy = scene.enemy || { name: '野兽', health: 8, damage: 1, delay: 2 };
 		Events.fight = {
@@ -278,7 +295,7 @@ var Events = {
 	},
 
 	renderAttackButtons: function (scene) {
-		var btns = $('#buttons');
+		var btns = Events.stage('#buttons');
 		clear(btns);
 		var wrap = el('div', 'atkRow');
 		var any = false;
@@ -401,14 +418,14 @@ var Events = {
 	winFight: function () {
 		Events.stopEnemyTimer();
 		var scene = Events.activeEvent().scenes[Events.activeSceneName];
-		var desc = $('#description');
-		clear($('#buttons'));
+		var desc = Events.stage('#description');
+		clear(Events.stage('#buttons'));
 		desc.appendChild(el('p', 'line', '它不动了。'));
 
 		if (scene.loot) Events.giveLoot(scene.loot, desc);
 		if (scene.onWin) scene.onWin();
 
-		var btns = $('#buttons');
+		var btns = Events.stage('#buttons');
 		var next = scene.nextScene || 'end';
 		btns.appendChild(Button.Button({
 			text: '继续',
@@ -444,13 +461,13 @@ var Events = {
 
 	loseFight: function () {
 		Events.stopEnemyTimer();
-		var desc = $('#description');
+		var desc = Events.stage('#description');
 		clear(desc);
-		clear($('#buttons'));
+		clear(Events.stage('#buttons'));
 		desc.appendChild(el('p', 'line', '眼前一黑。'));
 		desc.appendChild(el('p', 'line', '地面很凉。有东西在很近的地方呼吸，没有停下来的意思。'));
 
-		$('#buttons').appendChild(Button.Button({
+		Events.stage('#buttons').appendChild(Button.Button({
 			text: '睁开眼',
 			click: function () {
 				Events.endEvent();
